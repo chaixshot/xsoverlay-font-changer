@@ -14,7 +14,7 @@ const SECTIONS = [
     {
         name: 'Keyboard', priority: 1, settings: [
             { type: Ui.ComponentType.Toggle, id: 'XSOverlayFontChanger.KeyboardEnable', name: 'Enable', description: 'Apply Keyboard font modification.', default: true },
-            { type: Ui.ComponentType.Dropdown, id: 'XSOverlayFontChanger.KeyboardPath', name: 'Font', description: 'Keyboard font name.', default: '<<KeyboardFont>>', options: [<<FontList>>] },
+            { type: Ui.ComponentType.Dropdown, id: 'XSOverlayFontChanger.KeyboardName', name: 'Font', description: 'Keyboard font name.', default: '<<KeyboardFont>>', options: [<<FontList>>] },
             { type: Ui.ComponentType.Slider, id: 'XSOverlayFontChanger.KeyboardScale', name: 'Scale', description: 'Keyboard font scale.', default: 0.0, options: [-10.0, 10.0, 0.2], unit: 'Pixle' },
         ]
     },

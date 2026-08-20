@@ -46,7 +46,7 @@ namespace xsoverlay_font_changer.Patches.Setting
             {
                 // Keyboard
                 ["XSOverlayFontChanger.KeyboardEnable"] = XConfig.KeyboardEnable.Value,
-                ["XSOverlayFontChanger.KeyboardPath"] = XConfig.KeyboardPath.Value,
+                ["XSOverlayFontChanger.KeyboardName"] = XConfig.KeyboardName.Value,
                 ["XSOverlayFontChanger.KeyboardScale"] = XConfig.KeyboardScale.Value,
 
                 // Notification
@@ -93,8 +93,8 @@ namespace xsoverlay_font_changer.Patches.Setting
                 case "XSOverlayFontChanger.KeyboardEnable":
                     XConfig.KeyboardEnable.Value = bool.Parse(value);
                     break;
-                case "XSOverlayFontChanger.KeyboardPath":
-                    XConfig.KeyboardPath.Value = FontPathById[int.Parse(value)];
+                case "XSOverlayFontChanger.KeyboardName":
+                    XConfig.KeyboardName.Value = FontNameById[int.Parse(value)];
                     break;
                 case "XSOverlayFontChanger.KeyboardScale":
                     XConfig.KeyboardScale.Value = float.Parse(value);
@@ -186,7 +186,7 @@ namespace xsoverlay_font_changer.Patches.Setting
             using StreamReader reader = new(stream);
             string jsContent = reader.ReadToEnd();
 
-            jsContent = jsContent.Replace("<<KeyboardFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.KeyboardPath.Value)));
+            jsContent = jsContent.Replace("<<KeyboardFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.KeyboardName.Value)));
             jsContent = jsContent.Replace("<<NotificationFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.NotificationName.Value)));
             jsContent = jsContent.Replace("<<SettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.SettingsName.Value)));
             jsContent = jsContent.Replace("<<TooltipFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.TooltipName.Value)));

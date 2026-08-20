@@ -69,6 +69,9 @@ namespace xsoverlay_font_changer.Patches.WebView
                 case OverlayWebView.UserInterfacePaths.Notification:
                     RegisterPatch(_wv, XConfig.NotificationEnable, XConfig.NotificationName, XConfig.NotificationScale, new Dictionary<string, float> { { "*", 0f } });
                     break;
+                case OverlayWebView.UserInterfacePaths.Keyboard:
+                    RegisterPatch(_wv, XConfig.KeyboardEnable, XConfig.KeyboardName, XConfig.KeyboardScale, new Dictionary<string, float> { { "*", 0f } });
+                    break;
             }
         }
 

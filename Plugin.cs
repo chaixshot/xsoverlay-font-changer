@@ -23,7 +23,6 @@ public class Plugin : BaseUnityPlugin
 
         harmony.PatchAll(typeof(GlobalizeJsModule));
 
-        harmony.PatchAll(typeof(Patches.PatchKeyboard));
         harmony.PatchAll(typeof(Patches.WebView.PatchWebView));
         harmony.PatchAll(typeof(Patches.Setting.SettingPage));
 
