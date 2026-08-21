@@ -204,8 +204,6 @@ namespace xsoverlay_font_changer.Patches.Setting
                 {
                     Task.Run(async () =>
                     {
-                        await Task.Delay(1000);
-
                         wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
                         {
                             //Plugin.Logger.LogError($"[{wv.UserInterfaceSelection}] {result}");
