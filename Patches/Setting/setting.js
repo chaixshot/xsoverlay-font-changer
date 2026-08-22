@@ -1,7 +1,6 @@
 if (window.XSOverlayFontChanger_Setting) return 'XSOverlayFontChanger_Setting already injected';
 window.XSOverlayFontChanger_Setting = true;
 
-
 // --- Configuration ---
 const CONFIG = {
     pageId: 'Page_XSOverlayFONTCHANGER',
@@ -77,15 +76,12 @@ Ui.CreateElement(navBtn, 'i', ['side-bar-button-icon', 'theme-font-contrast', 'b
 const navLabel = Ui.CreateElement(navBtn, 'div', ['side-bar-button-text']);
 navLabel.innerHTML = CONFIG.pageName;
 
-// Determine insertion point for the button
 let referenceNodeForButton = null;
 if (CONFIG.targetIndex !== null && CONFIG.targetIndex < existingBtns.length) {
     referenceNodeForButton = existingBtns[CONFIG.targetIndex];
     sidebar.insertBefore(navBtn, referenceNodeForButton);
 }
 
-// Conditionally add a divider after the new button, mimicking existing sidebar behavior.
-// A divider is added after a button if there are other buttons following it.
 if (CONFIG.targetIndex !== null && CONFIG.targetIndex < existingBtns.length) {
     const newDivider = Ui.CreateElement(sidebar, 'div', ['sidebar-divider']);
     sidebar.insertBefore(newDivider, navBtn.nextSibling);
@@ -99,7 +95,6 @@ pageRoot.style.cssText = 'position:absolute; opacity:0; pointer-events:none;';
 const header = Ui.CreateElement(pageRoot, 'div', ['page-header']);
 const headerText = Ui.CreateElement(header, 'div', ['page-header-text']);
 headerText.innerHTML = CONFIG.pageName;
-
 
 // --- Setting Builder Helper ---
 const addSetting = (sectionObj, type, id, name, desc, defaultValue, opts, opts1) => {
@@ -138,26 +133,38 @@ const addSetting = (sectionObj, type, id, name, desc, defaultValue, opts, opts1)
 
 // --- Build Sections ---
 SECTIONS.forEach(s => {
+    const sectionName = s.name ? s.name.trim() : '';
     const section = new Ui.Section(s.name, s.priority, pageRoot);
     const bg = section.Background;
-    const header = bg.querySelector('.page-section-text');
 
+    bg.style.marginTop = '45px';
+
+    // Create dedicated custom header element
+    const header = document.createElement('div');
+    header.className = 'page-section-text custom-tweak-header';
+    header.style.cssText = 'cursor:pointer; display:flex; justify-content:space-between; align-items:center; user-select:none; transition:font-weight 0.1s ease, transform 0.1s ease; transform-origin:left center;';
+    
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = sectionName;
+    header.appendChild(titleSpan);
+
+    const indicator = document.createElement('i');
+    indicator.className = 'bi bi-chevron-down theme-font-contrast';
+    indicator.style.cssText = 'transition:transform 0.2s ease; margin-left:5px; transform:rotate(-90deg);';
+    
+    const isCollapsible = sectionName && !sectionName.includes('hidden') && sectionName !== '_' && sectionName !== 'About';
+    if (isCollapsible) {
+        header.appendChild(indicator);
+    }
+
+    bg.appendChild(header);
+
+    // Build setting elements
     s.settings.forEach(set => {
         addSetting(section, set.type, set.id, set.name, set.description, set.default, set.options, set.unit);
     });
 
-    bg.style.marginTop = '45px';
-
-    // Make section collapsible by clicking its header
-    if (header && s.name && !s.name.includes('hidden') && s.name !== '_' && s.name !== 'About') {
-        header.style.cursor = 'pointer';
-        header.style.display = 'flex';
-        header.style.justifyContent = 'space-between';
-        header.style.alignItems = 'center';
-        header.style.userSelect = 'none';
-        header.style.transition = 'font-weight 0.1s ease, transform 0.1s ease';
-        header.style.transformOrigin = 'left center';
-
+    if (isCollapsible) {
         header.addEventListener('mouseenter', () => {
             window.vuplex.postMessage('XSOverlayTweak-Haptic-Hover');
             header.style.fontWeight = 'bold';
@@ -169,42 +176,47 @@ SECTIONS.forEach(s => {
             header.style.transform = 'scale(1)';
         });
 
-        const indicator = document.createElement('i');
-        indicator.className = 'bi bi-chevron-down theme-font-contrast';
-        indicator.style.transition = 'transform 0.2s ease';
-        indicator.style.marginLeft = '5px';
+        // Toggle visibility for all elements in bg except the custom header
+        const setSectionVisibility = (isCollapsed) => {
+            bg.classList.toggle('section-collapsed', isCollapsed);
+            indicator.style.transform = isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+            
+            // Remove framework duplicate headers
+            bg.querySelectorAll('.page-section-text:not(.custom-tweak-header)').forEach(el => el.remove());
 
-        // Collapse all sections by default
-        bg.classList.add('section-collapsed');
-        indicator.style.transform = 'rotate(-90deg)';
-        Array.from(bg.children).forEach(child => {
-            if (child !== header) {
-                child.style.display = 'none';
-            }
-        });
-
-        header.appendChild(indicator);
+            // Target all children of bg directly
+            Array.from(bg.children).forEach(child => {
+                if (child !== header && !header.contains(child)) {
+                    if (isCollapsed) {
+                        child.style.setProperty('display', 'none', 'important');
+                    } else {
+                        child.style.removeProperty('display');
+                    }
+                }
+            });
+        };
 
         header.addEventListener('click', () => {
             const rectBefore = header.getBoundingClientRect().top;
+            const isCurrentlyCollapsed = bg.classList.contains('section-collapsed');
 
-            const isCollapsed = bg.classList.toggle('section-collapsed');
-            indicator.style.transform = isCollapsed ? 'rotate(-90deg)' : '';
-            Array.from(bg.children).forEach(child => {
-                if (child !== header) {
-                    child.style.display = isCollapsed ? 'none' : '';
-                }
-            });
+            setSectionVisibility(!isCurrentlyCollapsed);
 
-            // Anti-expansion jump: maintain header position relative to viewpoint
             const rectAfter = header.getBoundingClientRect().top;
             pageRoot.scrollTop += (rectAfter - rectBefore);
         });
+
+        // Run initial collapse across execution cycles
+        const initCollapse = () => setSectionVisibility(true);
+        initCollapse();
+        requestAnimationFrame(initCollapse);
+        setTimeout(initCollapse, 50);
+        setTimeout(initCollapse, 200);
     }
 });
 
-// --- Navigation Logic ---
-const switchPage = () => {
+// --- Navigation Helpers ---
+const openCustomPage = () => {
     wrapper.querySelectorAll('.page-container, .page-container-no-overflow').forEach(p => {
         if (p !== pageRoot) {
             p.style.animation = '0.3s ease fade-out forwards';
@@ -214,31 +226,60 @@ const switchPage = () => {
 
     pageRoot.style.animation = '0.3s ease fade-in forwards';
     pageRoot.style.pointerEvents = 'auto';
+
+    // Highlight only custom sidebar button
+    sidebar.querySelectorAll('.side-bar-button').forEach(b => {
+        const isTarget = b === navBtn;
+        b.classList.toggle('side-bar-button-selected', isTarget);
+        if (b.firstElementChild) b.firstElementChild.classList.toggle('selected-icon', isTarget);
+    });
 };
 
+const hideCustomPage = () => {
+    pageRoot.style.animation = '0.3s ease fade-out forwards';
+    pageRoot.style.pointerEvents = 'none';
+
+    wrapper.querySelectorAll('.page-container, .page-container-no-overflow').forEach(p => {
+        if (p !== pageRoot) {
+            p.style.pointerEvents = 'auto';
+        }
+    });
+
+    // Remove active highlight from custom sidebar button
+    navBtn.classList.remove('side-bar-button-selected');
+    if (navBtn.firstElementChild) {
+        navBtn.firstElementChild.classList.remove('selected-icon');
+    }
+};
+
+// --- Sidebar Event Listener ---
 sidebar.addEventListener('click', (e) => {
     const btn = e.target.closest('.side-bar-button');
     if (!btn) return;
 
     if (btn === navBtn) {
-        switchPage();
+        openCustomPage();
     } else {
-        pageRoot.style.animation = '0.3s ease fade-out forwards';
-        pageRoot.style.pointerEvents = 'none';
-
-        wrapper.querySelectorAll('.page-container, .page-container-no-overflow').forEach(p => {
-            if (p !== pageRoot) {
-                p.style.pointerEvents = 'auto';
-            }
+        hideCustomPage();
+        
+        // Highlight active native button
+        sidebar.querySelectorAll('.side-bar-button').forEach(b => {
+            const isTarget = b === btn;
+            b.classList.toggle('side-bar-button-selected', isTarget);
+            if (b.firstElementChild) b.firstElementChild.classList.toggle('selected-icon', isTarget);
         });
     }
-
-    // Update visual selection for all buttons in sidebar
-    sidebar.querySelectorAll('.side-bar-button').forEach(b => {
-        const isTarget = b === btn;
-        b.classList.toggle('side-bar-button-selected', isTarget);
-        if (b.firstElementChild) b.firstElementChild.classList.toggle('selected-icon', isTarget);
-    });
 });
 
-return 'XSOverlayFontChanger_Setting injected';
+// --- Switch Tab Listener ---
+Api.Client.Socket.addEventListener('message', function message(msg) {
+    var decoded = Api.Parse(msg);
+    switch (decoded.Command) {
+        case 'ShowSettingsPage': {
+            hideCustomPage();
+            break;
+        }
+    }
+});
+
+return 'XSOverlayTweak_Setting injected';
