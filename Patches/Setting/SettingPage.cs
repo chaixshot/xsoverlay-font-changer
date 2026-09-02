@@ -6,7 +6,6 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Valve.Newtonsoft.Json;
-using Vuplex.WebView;
 using XSOverlay;
 using XSOverlay.WebApp;
 using XSOverlay.Websockets.API;
@@ -28,11 +27,33 @@ namespace xsoverlay_font_changer.Patches.Setting
 
         [HarmonyPatch(typeof(Overlay_Manager), "OnRegisterWebviewOverlay")]
         [HarmonyPostfix]
-        public static void WebviewOverlay(ref OverlayWebView wv)
+        public static void InjectSettingsModule(OverlayWebView wv)
         {
             if (wv.UserInterfaceSelection == OverlayWebView.UserInterfacePaths.Settings)
             {
-                InjectSettingsModule(wv);
+                wv.WebViewReady += (IWebView) =>
+                {
+                    // JS for inserting the actual settings page
+                    Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("xsoverlay_font_changer.Patches.Setting.setting.js");
+                    using StreamReader reader = new(stream);
+                    string jsContent = reader.ReadToEnd();
+
+                    jsContent = jsContent.Replace("<<KeyboardFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.KeyboardName.Value)));
+                    jsContent = jsContent.Replace("<<NotificationFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.NotificationName.Value)));
+                    jsContent = jsContent.Replace("<<SettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.SettingsName.Value)));
+                    jsContent = jsContent.Replace("<<TooltipFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.TooltipName.Value)));
+                    jsContent = jsContent.Replace("<<WindowSettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WindowSettingsName.Value)));
+                    jsContent = jsContent.Replace("<<WristFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WristName.Value)));
+                    jsContent = jsContent.Replace("<<FontList>>", FontArrayJS);
+                    jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
+
+                    string jsCode = $"(function() {{ {jsContent} }})();";
+
+                    wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
+                    {
+                        //Plugin.Logger.LogError($"[{wv.UserInterfaceSelection}] {result}");
+                    });
+                };
             }
         }
 
@@ -177,40 +198,6 @@ namespace xsoverlay_font_changer.Patches.Setting
             }
 
             return true;
-        }
-
-        private static void InjectSettingsModule(OverlayWebView wv)
-        {
-            // JS for inserting the actual settings page
-            Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("xsoverlay_font_changer.Patches.Setting.setting.js");
-            using StreamReader reader = new(stream);
-            string jsContent = reader.ReadToEnd();
-
-            jsContent = jsContent.Replace("<<KeyboardFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.KeyboardName.Value)));
-            jsContent = jsContent.Replace("<<NotificationFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.NotificationName.Value)));
-            jsContent = jsContent.Replace("<<SettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.SettingsName.Value)));
-            jsContent = jsContent.Replace("<<TooltipFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.TooltipName.Value)));
-            jsContent = jsContent.Replace("<<WindowSettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WindowSettingsName.Value)));
-            jsContent = jsContent.Replace("<<WristFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WristName.Value)));
-            jsContent = jsContent.Replace("<<FontList>>", FontArrayJS);
-            jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
-
-            string jsCode = $"(function() {{ {jsContent} }})();";
-
-            // Lisen for WebView loaded
-            wv._webView.WebView.LoadProgressChanged += (sender, args) =>
-            {
-                if (args.Type == ProgressChangeType.Finished)
-                {
-                    Task.Run(async () =>
-                    {
-                        wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
-                        {
-                            //Plugin.Logger.LogError($"[{wv.UserInterfaceSelection}] {result}");
-                        });
-                    });
-                }
-            };
         }
 
         private static void PrepairSystemFontList()
