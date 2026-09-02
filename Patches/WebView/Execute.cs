@@ -1,34 +1,23 @@
-﻿using System.Collections.Generic;
-using System.Threading.Tasks;
-using Vuplex.WebView;
+﻿using System.Threading.Tasks;
 using XSOverlay.WebApp;
 
 namespace xsoverlay_font_changer.Patches.WebView
 {
     internal class Execute
     {
-        private static readonly HashSet<string> copiedFonts = [];
-
         public static void WaitForPageLoaded(OverlayWebView wv, string fontName, float fontScale, string cssClass)
         {
-            // Listen for WebView loaded
-            void handler(object sender, ProgressChangedEventArgs args)
+            wv.WebViewReady += (IWebView) =>
             {
-                if (args.Type == ProgressChangeType.Finished)
+                Task.Run(async () =>
                 {
-                    Task.Run(async () =>
-                    {
-                        await Task.Delay(1000);
+                    await Task.Delay(1000);
 
-                        Plugin.Logger.LogInfo($"[{wv.UserInterfaceSelection}] Injecting \"{wv._webView.WebView.Url}\" CSS...");
+                    Plugin.Logger.LogInfo($"[{wv.UserInterfaceSelection}] Injecting \"{wv._webView.WebView.Url}\" CSS...");
 
-                        wv._webView.WebView.LoadProgressChanged -= handler;
-                        ApplyHtmlStyle(wv, fontName, fontScale, cssClass);
-                    });
-                }
-            }
-
-            wv._webView.WebView.LoadProgressChanged += handler;
+                    ApplyHtmlStyle(wv, fontName, fontScale, cssClass);
+                });
+            };
         }
 
         public static void ApplyHtmlStyle(OverlayWebView wv, string fontName, float fontScale, string cssClass)
