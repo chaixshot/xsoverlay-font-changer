@@ -33,26 +33,47 @@ namespace xsoverlay_font_changer.Patches.Setting
             {
                 wv.WebViewReady += (IWebView) =>
                 {
-                    // JS for inserting the actual settings page
-                    Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("xsoverlay_font_changer.Patches.Setting.setting.js");
-                    using StreamReader reader = new(stream);
-                    string jsContent = reader.ReadToEnd();
+                    Task.Run(async () =>
+                   {
+                       // JS for inserting the actual settings page
+                       Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("xsoverlay_font_changer.Patches.Setting.setting.js");
+                       using StreamReader reader = new(stream);
+                       string jsContent = reader.ReadToEnd();
 
-                    jsContent = jsContent.Replace("<<KeyboardFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.KeyboardName.Value)));
-                    jsContent = jsContent.Replace("<<NotificationFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.NotificationName.Value)));
-                    jsContent = jsContent.Replace("<<SettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.SettingsName.Value)));
-                    jsContent = jsContent.Replace("<<TooltipFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.TooltipName.Value)));
-                    jsContent = jsContent.Replace("<<WindowSettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WindowSettingsName.Value)));
-                    jsContent = jsContent.Replace("<<WristFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WristName.Value)));
-                    jsContent = jsContent.Replace("<<FontList>>", FontArrayJS);
-                    jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
+                       jsContent = jsContent.Replace("<<KeyboardFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.KeyboardName.Value)));
+                       jsContent = jsContent.Replace("<<NotificationFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.NotificationName.Value)));
+                       jsContent = jsContent.Replace("<<SettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.SettingsName.Value)));
+                       jsContent = jsContent.Replace("<<TooltipFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.TooltipName.Value)));
+                       jsContent = jsContent.Replace("<<WindowSettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WindowSettingsName.Value)));
+                       jsContent = jsContent.Replace("<<WristFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WristName.Value)));
+                       jsContent = jsContent.Replace("<<FontList>>", FontArrayJS);
+                       jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
 
-                    string jsCode = $"(function() {{ {jsContent} }})();";
+                       string jsCode = $"(function() {{ {jsContent} }})();";
 
-                    wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
-                    {
-                        //Plugin.Logger.LogError($"[{wv.UserInterfaceSelection}] {result}");
-                    });
+                       for (int attempt = 0; attempt < 20; attempt++)
+                       {
+                           await Task.Delay(500);
+
+                           if (wv?._webView?.WebView == null) break;
+
+                           var tcs = new TaskCompletionSource<string>();
+
+                           wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
+                           {
+                               tcs.TrySetResult(result);
+                           });
+
+                           // Wait for JS execution result with timeout
+                           var completedTask = await Task.WhenAny(tcs.Task, Task.Delay(1000));
+                           if (completedTask == tcs.Task)
+                           {
+                               string res = tcs.Task.Result;
+                               if (res != null && (res.Contains("injected") || res.Contains("already injected")))
+                                   break;
+                           }
+                       }
+                   });
                 };
             }
         }
