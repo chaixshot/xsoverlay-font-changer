@@ -1,224 +1,241 @@
 ﻿using HarmonyLib;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Valve.Newtonsoft.Json;
-using XSOverlay;
-using XSOverlay.WebApp;
-using XSOverlay.Websockets.API;
+using XSOverlay.Browser;
+using XSOverlay.Overlays.Content.Browser;
+using XSOverlay.Settings;
+using xsoverlay_font_changer.Config;
+using xsoverlay_font_changer.Utils;
+using xsoverlay_font_changer.Utils.EventBridge;
 
 namespace xsoverlay_font_changer.Patches.Setting
 {
+    [HarmonyPatch]
     internal class SettingPage
     {
+        private const string SettingPrefix = "XSOverlayFontChanger.";
+        private const string SettingResourceName = "xsoverlay_font_changer.Patches.Setting.setting.js";
+        private const string GitHubRepoUrl = "https://github.com/chaixshot/xsoverlay-font-changer";
+
         private static readonly Dictionary<int, string> FontNameById = [];
         private static readonly Dictionary<int, string> FontPathById = [];
-        private static string FontArrayJS;
+        private static string FontArrayJS = "''";
+        private static string FontFaceCSS = "''";
 
-        [HarmonyPatch(typeof(UpdateDateTime), "Awake")]
-        [HarmonyPostfix]
-        public static void InitializeEvents()
+        private static readonly Dictionary<string, IConfigEntry> ConfigMap = BuildConfigMap();
+        private static BrowserOverlay settingsOverlay;
+
+        static SettingPage()
         {
             PrepairSystemFontList();
         }
 
-        [HarmonyPatch(typeof(Overlay_Manager), "OnRegisterWebviewOverlay")]
+        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
         [HarmonyPostfix]
-        public static void InjectSettingsModule(OverlayWebView wv)
+        public static void CaptureSettingsBrowserOverlayOnOpen(string name, BrowserOverlay __result)
         {
-            if (wv.UserInterfaceSelection == OverlayWebView.UserInterfacePaths.Settings)
+            if (string.Equals(name, "Settings", StringComparison.OrdinalIgnoreCase))
             {
-                wv.WebViewReady += (IWebView) =>
+                settingsOverlay = __result;
+                Logger.Info("Captured Settings BrowserOverlay.");
+                TryInjectSettingJs();
+            }
+        }
+
+        private static void TryInjectSettingJs()
+        {
+            IBrowserSession session = settingsOverlay?.Browser;
+            if (session == null) return;
+
+            Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(SettingResourceName);
+            if (stream == null)
+            {
+                Logger.Error($"Embedded resource '{SettingResourceName}' not found.");
+                return;
+            }
+
+            using StreamReader reader = new(stream);
+            string jsContent = reader.ReadToEnd();
+
+            jsContent = jsContent.Replace("<<KeyboardFont>>", GetFontDisplayName(XConfig.KeyboardName.Value));
+            jsContent = jsContent.Replace("<<NotificationFont>>", GetFontDisplayName(XConfig.NotificationName.Value));
+            jsContent = jsContent.Replace("<<SettingsFont>>", GetFontDisplayName(XConfig.SettingsName.Value));
+            jsContent = jsContent.Replace("<<TooltipFont>>", GetFontDisplayName(XConfig.TooltipName.Value));
+            jsContent = jsContent.Replace("<<WindowSettingsFont>>", GetFontDisplayName(XConfig.WindowSettingsName.Value));
+            jsContent = jsContent.Replace("<<WristFont>>", GetFontDisplayName(XConfig.WristName.Value));
+            jsContent = jsContent.Replace("<<FontList>>", FontArrayJS);
+            jsContent = jsContent.Replace("<<FontFaceCSS>>", FontFaceCSS);
+            jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
+
+            string script = $"(async function() {{ {jsContent} }})();";
+            JsExecutor.ExecuteOnce(session, "SettingPage_Inject", script, delayMs: 1000, logTag: "SettingPage");
+        }
+
+        [HarmonyPatch(typeof(SettingsStore), nameof(SettingsStore.Snapshot))]
+        [HarmonyPostfix]
+        private static void ProvideSettingsToSnapshot(JsonObject __result)
+        {
+            if (__result == null) return;
+            foreach ((string key, IConfigEntry entry) in ConfigMap)
+            {
+                string fullKey = SettingPrefix + key;
+                if (key.EndsWith("Name", StringComparison.OrdinalIgnoreCase))
                 {
-                    Task.Run(async () =>
-                   {
-                       // JS for inserting the actual settings page
-                       Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("xsoverlay_font_changer.Patches.Setting.setting.js");
-                       using StreamReader reader = new(stream);
-                       string jsContent = reader.ReadToEnd();
-
-                       jsContent = jsContent.Replace("<<KeyboardFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.KeyboardName.Value)));
-                       jsContent = jsContent.Replace("<<NotificationFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.NotificationName.Value)));
-                       jsContent = jsContent.Replace("<<SettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.SettingsName.Value)));
-                       jsContent = jsContent.Replace("<<TooltipFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.TooltipName.Value)));
-                       jsContent = jsContent.Replace("<<WindowSettingsFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WindowSettingsName.Value)));
-                       jsContent = jsContent.Replace("<<WristFont>>", FormatKeyboardFontHtml(GetFontDisplayName(XConfig.WristName.Value)));
-                       jsContent = jsContent.Replace("<<FontList>>", FontArrayJS);
-                       jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
-
-                       string jsCode = $"(function() {{ {jsContent} }})();";
-
-                       for (int attempt = 0; attempt < 20; attempt++)
-                       {
-                           await Task.Delay(500);
-
-                           if (wv?._webView?.WebView == null) break;
-
-                           var tcs = new TaskCompletionSource<string>();
-
-                           wv._webView.WebView.ExecuteJavaScript(jsCode, (result) =>
-                           {
-                               tcs.TrySetResult(result);
-                           });
-
-                           // Wait for JS execution result with timeout
-                           var completedTask = await Task.WhenAny(tcs.Task, Task.Delay(1000));
-                           if (completedTask == tcs.Task)
-                           {
-                               string res = tcs.Task.Result;
-                               if (res != null && (res.Contains("injected") || res.Contains("already injected")))
-                                   break;
-                           }
-                       }
-                   });
-                };
+                    __result[fullKey] = GetFontIndex(entry.BoxedValue?.ToString() ?? string.Empty);
+                }
+                else
+                {
+                    __result[fullKey] = ToJsonValue(entry.BoxedValue);
+                }
             }
         }
 
-        [HarmonyPatch(typeof(ApiHandler), "OnRequestCurrentSettings")]
-        [HarmonyPostfix]
-        public static void OnRequestCurrentSettings(string sender)
-        {
-            if (!sender.Equals("systemui_settings")) return;
-
-            Dictionary<string, object> settings = new()
-            {
-                // Keyboard
-                ["XSOverlayFontChanger.KeyboardEnable"] = XConfig.KeyboardEnable.Value,
-                ["XSOverlayFontChanger.KeyboardName"] = XConfig.KeyboardName.Value,
-                ["XSOverlayFontChanger.KeyboardScale"] = XConfig.KeyboardScale.Value,
-
-                // Notification
-                ["XSOverlayFontChanger.NotificationEnable"] = XConfig.NotificationEnable.Value,
-                ["XSOverlayFontChanger.NotificationName"] = XConfig.NotificationName.Value,
-                ["XSOverlayFontChanger.NotificationScale"] = XConfig.NotificationScale.Value,
-
-                // Settings
-                ["XSOverlayFontChanger.SettingsEnable"] = XConfig.SettingsEnable.Value,
-                ["XSOverlayFontChanger.SettingsName"] = XConfig.SettingsName.Value,
-                ["XSOverlayFontChanger.SettingsScale"] = XConfig.SettingsScale.Value,
-
-                // Tooltip
-                ["XSOverlayFontChanger.TooltipEnable"] = XConfig.TooltipEnable.Value,
-                ["XSOverlayFontChanger.TooltipName"] = XConfig.TooltipName.Value,
-                ["XSOverlayFontChanger.TooltipScale"] = XConfig.TooltipScale.Value,
-
-                // Window Settings
-                ["XSOverlayFontChanger.WindowSettingsEnable"] = XConfig.WindowSettingsEnable.Value,
-                ["XSOverlayFontChanger.WindowSettingsName"] = XConfig.WindowSettingsName.Value,
-                ["XSOverlayFontChanger.WindowSettingsScale"] = XConfig.WindowSettingsScale.Value,
-
-                // Wrist
-                ["XSOverlayFontChanger.WristEnable"] = XConfig.WristEnable.Value,
-                ["XSOverlayFontChanger.WristName"] = XConfig.WristName.Value,
-                ["XSOverlayFontChanger.WristScale"] = XConfig.WristScale.Value,
-
-                // About
-                ["XSOverlayFontChanger.UpdateNotification"] = XConfig.UpdateNotification.Value,
-            };
-
-            string data = JsonConvert.SerializeObject(settings);
-            ServerClientBridge.Instance.Api.SendMessage("UpdateSettings", data, null, sender);
-        }
-
-
-        [HarmonyPatch(typeof(XSettingsManager)), HarmonyPatch(nameof(XSettingsManager.SetSetting))]
+        [HarmonyPatch(typeof(SettingsStore), nameof(SettingsStore.Set))]
         [HarmonyPrefix]
-        public static bool SetSetting(string name, string value, string value1, bool sendAnalytics = true)
+        private static bool HandleSettingChangesOnSet(string name, string value, ref bool __result)
         {
-            switch (name)
+            if (string.IsNullOrEmpty(name) || !name.StartsWith(SettingPrefix, StringComparison.Ordinal))
+                return true;
+
+            string key = name[SettingPrefix.Length..];
+
+            if (TryHandleSpecialSetting(key, ref __result))
+                return false;
+
+            if (key.EndsWith("Name", StringComparison.OrdinalIgnoreCase))
             {
-                // Keyboard
-                case "XSOverlayFontChanger.KeyboardEnable":
-                    XConfig.KeyboardEnable.Value = bool.Parse(value);
-                    break;
-                case "XSOverlayFontChanger.KeyboardName":
-                    XConfig.KeyboardName.Value = FontNameById[int.Parse(value)];
-                    break;
-                case "XSOverlayFontChanger.KeyboardScale":
-                    XConfig.KeyboardScale.Value = float.Parse(value);
-                    break;
-
-                // Notification
-                case "XSOverlayFontChanger.NotificationEnable":
-                    XConfig.NotificationEnable.Value = bool.Parse(value);
-                    break;
-                case "XSOverlayFontChanger.NotificationName":
-                    XConfig.NotificationName.Value = FontNameById[int.Parse(value)];
-                    break;
-                case "XSOverlayFontChanger.NotificationScale":
-                    XConfig.NotificationScale.Value = float.Parse(value);
-                    break;
-                case "XSOverlayFontChanger.NotificationTestSmall":
-                    NotificationHandler.Instance.CreateSmallTestNotification();
-                    break;
-                case "XSOverlayFontChanger.NotificationTestLarge":
-                    NotificationHandler.Instance.CreateLargeTestNotification();
-                    break;
-
-                // Settings
-                case "XSOverlayFontChanger.SettingsEnable":
-                    XConfig.SettingsEnable.Value = bool.Parse(value);
-                    break;
-                case "XSOverlayFontChanger.SettingsName":
-                    XConfig.SettingsName.Value = FontNameById[int.Parse(value)];
-                    break;
-                case "XSOverlayFontChanger.SettingsScale":
-                    XConfig.SettingsScale.Value = float.Parse(value);
-                    break;
-
-                // Tooltip
-                case "XSOverlayFontChanger.TooltipEnable":
-                    XConfig.TooltipEnable.Value = bool.Parse(value);
-                    break;
-                case "XSOverlayFontChanger.TooltipName":
-                    XConfig.TooltipName.Value = FontNameById[int.Parse(value)];
-                    break;
-                case "XSOverlayFontChanger.TooltipScale":
-                    XConfig.TooltipScale.Value = float.Parse(value);
-                    break;
-
-                // Window Settings
-                case "XSOverlayFontChanger.WindowSettingsEnable":
-                    XConfig.WindowSettingsEnable.Value = bool.Parse(value);
-                    break;
-                case "XSOverlayFontChanger.WindowSettingsName":
-                    XConfig.WindowSettingsName.Value = FontNameById[int.Parse(value)];
-                    break;
-                case "XSOverlayFontChanger.WindowSettingsScale":
-                    XConfig.WindowSettingsScale.Value = float.Parse(value);
-                    break;
-
-                // Wrist
-                case "XSOverlayFontChanger.WristEnable":
-                    XConfig.WristEnable.Value = bool.Parse(value);
-                    break;
-                case "XSOverlayFontChanger.WristName":
-                    XConfig.WristName.Value = FontNameById[int.Parse(value)];
-                    break;
-                case "XSOverlayFontChanger.WristScale":
-                    XConfig.WristScale.Value = float.Parse(value);
-                    break;
-
-                // About
-                case "XSOverlayFontChanger.CheckForUpdate":
-                    Task.Run(() =>
+                if (int.TryParse(value, out int fontId) && FontNameById.TryGetValue(fontId, out string fontName))
+                {
+                    if (ConfigMap.TryGetValue(key, out IConfigEntry entry))
                     {
-                        Utils.Update.CheckForUpdate(true);
-                    });
-                    break;
-                case "XSOverlayFontChanger.OpenGitHub":
-                    Task.Run(Utils.Update.OpenGitHubPage);
-                    break;
-                case "XSOverlayFontChanger.UpdateNotification":
-                    XConfig.UpdateNotification.Value = bool.Parse(value);
-                    break;
+                        entry.BoxedValue = fontName;
+                        XConfig.Config?.Save();
+                        Logger.Info($"Updated {name} = {fontName}");
+                        __result = true;
+                        return false;
+                    }
+                }
             }
 
-            return true;
+            if (!ConfigMap.TryGetValue(key, out IConfigEntry configEntry))
+            {
+                Logger.Warning($"Unknown setting '{name}'.");
+                __result = false;
+                return false;
+            }
+
+            string serialized = value ?? string.Empty;
+            if (configEntry.TrySetSerializedValue(serialized, raiseEvent: true))
+            {
+                XConfig.Config?.Save();
+                Logger.Info($"Updated {name} = {configEntry.SerializedValue}");
+                __result = true;
+            }
+            else
+            {
+                Logger.Warning($"Failed parsing '{serialized}' for {name}.");
+                __result = false;
+            }
+
+            return false;
+        }
+
+        private static Dictionary<string, IConfigEntry> BuildConfigMap()
+        {
+            var map = new Dictionary<string, IConfigEntry>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (FieldInfo field in typeof(XConfig).GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                if (typeof(IConfigEntry).IsAssignableFrom(field.FieldType) && field.GetValue(null) is IConfigEntry entry)
+                {
+                    map[field.Name] = entry;
+
+                    if (!string.Equals(field.Name, entry.Key, StringComparison.OrdinalIgnoreCase))
+                        map[entry.Key] = entry;
+                }
+            }
+
+            return map;
+        }
+
+        private static bool TryHandleSpecialSetting(string key, ref bool result)
+        {
+            if (string.Equals(key, "CheckForUpdate", StringComparison.OrdinalIgnoreCase))
+            {
+                Logger.Info("CheckForUpdate requested from Settings UI.");
+                Task.Run(() => Update.CheckForUpdate(true));
+                result = true;
+                return true;
+            }
+
+            if (string.Equals(key, "OpenGitHub", StringComparison.OrdinalIgnoreCase))
+            {
+                OpenGitHubInBrowser();
+                result = true;
+                return true;
+            }
+
+            if (string.Equals(key, "NotificationTestSmall", StringComparison.OrdinalIgnoreCase))
+            {
+                Notification.Send(MyPluginInfo.PLUGIN_NAME, "This is a small test notification.");
+                result = true;
+                return true;
+            }
+
+            if (string.Equals(key, "NotificationTestLarge", StringComparison.OrdinalIgnoreCase))
+            {
+                Notification.Send(MyPluginInfo.PLUGIN_NAME, "This is a large test notification with a bit more content to verify height calculation and text layout.");
+                result = true;
+                return true;
+            }
+
+            return false;
+        }
+
+        private static void OpenGitHubInBrowser()
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = GitHubRepoUrl,
+                    UseShellExecute = true
+                });
+                Logger.Info("Opened GitHub page.");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed opening GitHub page");
+            }
+        }
+
+        private static JsonNode ToJsonValue(object value)
+        {
+            return value switch
+            {
+                bool b => JsonValue.Create(b),
+                int i => JsonValue.Create(i),
+                float f => JsonValue.Create(f),
+                double d => JsonValue.Create(d),
+                string s => JsonValue.Create(s),
+                _ => JsonValue.Create(value?.ToString() ?? string.Empty)
+            };
+        }
+
+        private static int GetFontIndex(string fontName)
+        {
+            foreach (var kvp in FontNameById)
+            {
+                if (string.Equals(kvp.Value, fontName, StringComparison.OrdinalIgnoreCase))
+                    return kvp.Key;
+            }
+            return 0;
         }
 
         private static void PrepairSystemFontList()
@@ -228,10 +245,8 @@ namespace xsoverlay_font_changer.Patches.Setting
             HashSet<string> seenFiles = new(StringComparer.OrdinalIgnoreCase);
             HashSet<string> seenFamilies = new(StringComparer.OrdinalIgnoreCase);
 
-            // Temporary list to hold discovered fonts before sorting
             List<(string FamilyName, string NormalizedPath)> discoveredFonts = [];
 
-            // Read registry-installed fonts (canonical)
             try
             {
                 using Microsoft.Win32.RegistryKey regKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts");
@@ -258,12 +273,8 @@ namespace xsoverlay_font_changer.Patches.Setting
                     }
                 }
             }
-            catch
-            {
-                // ignore registry read issues and continue with folder scan
-            }
+            catch { }
 
-            // Scan Fonts folder and add files not already seen
             if (Directory.Exists(fontsDir))
             {
                 foreach (string file in Directory.GetFiles(fontsDir))
@@ -278,35 +289,35 @@ namespace xsoverlay_font_changer.Patches.Setting
 
                         ExtractFontFamilies(normalized, seenFamilies, discoveredFonts);
                     }
-                    catch
-                    {
-                        // ignore per-file errors
-                    }
+                    catch { }
                 }
             }
 
-            // Sort by family name and populate final collections
-            // This handles alphabetical sorting (case-insensitive)
             var sortedFonts = discoveredFonts.OrderBy(f => f.FamilyName, StringComparer.OrdinalIgnoreCase).ToList();
-
             List<string> entries = [];
+            List<string> fontFaceCssEntries = [];
 
             for (int i = 0; i < sortedFonts.Count; i++)
             {
                 var (FamilyName, NormalizedPath) = sortedFonts[i];
-                string escaped = FamilyName.Replace("\\", "\\\\").Replace("'", "\\'");
-                entries.Add($"'{FormatKeyboardFontHtml(escaped)}'");
+                string escapedName = FamilyName.Replace("\\", "\\\\").Replace("'", "\\'");
+                string escapedPath = NormalizedPath.Replace('\\', '/');
 
-                // Fast, direct array indexing instead of dictionary lookups
+                entries.Add($"'{escapedName}'");
+                fontFaceCssEntries.Add($@"
+                @font-face {{
+                    font-family: '{escapedName}';
+                    src: url('file:///{escapedPath}');
+                }}");
+
                 FontNameById[i] = FamilyName;
                 FontPathById[i] = NormalizedPath;
             }
 
-            // Create final JS array string
             FontArrayJS = string.Join(", ", entries);
+            FontFaceCSS = string.Join("\n", fontFaceCssEntries);
         }
 
-        // Helper method to reduce code duplication between the registry and folder scan
         private static void ExtractFontFamilies(string normalizedPath, HashSet<string> seenFamilies, List<(string FamilyName, string NormalizedPath)> discoveredFonts)
         {
             try
@@ -316,7 +327,6 @@ namespace xsoverlay_font_changer.Patches.Setting
 
                 foreach (System.Drawing.FontFamily fam in pfc.Families)
                 {
-                    // Only include families that provide a Regular face
                     if (!fam.IsStyleAvailable(System.Drawing.FontStyle.Regular)) continue;
 
                     string familyName = fam.Name;
@@ -325,28 +335,12 @@ namespace xsoverlay_font_changer.Patches.Setting
                     discoveredFonts.Add((familyName, normalizedPath));
                 }
             }
-            catch
-            {
-                // ignore font load issues and continue
-            }
-        }
-
-        private static string CleanRegistryFontName(string regName)
-        {
-            if (string.IsNullOrWhiteSpace(regName))
-                return null;
-
-            // Remove trailing parenthesis like " (TrueType)", keep primary name
-            int idx = regName.IndexOf(" (", StringComparison.Ordinal);
-            string name = idx > 0 ? regName.Substring(0, idx) : regName;
-            return name.Trim();
+            catch { }
         }
 
         private static string GetFontDisplayName(string filePath)
         {
             string extension = Path.GetExtension(filePath);
-
-            // For woff/woff2 fallback to filename (PrivateFontCollection doesn't support these)
             if (extension.Equals(".woff", StringComparison.OrdinalIgnoreCase) ||
                 extension.Equals(".woff2", StringComparison.OrdinalIgnoreCase))
             {
@@ -367,21 +361,9 @@ namespace xsoverlay_font_changer.Patches.Setting
                     }
                 }
             }
-            catch
-            {
-                // ignore and fallback to filename
-            }
+            catch { }
 
             return Path.GetFileNameWithoutExtension(filePath);
-        }
-
-        private static string FormatKeyboardFontHtml(string displayName)
-        {
-            if (string.IsNullOrEmpty(displayName))
-                return string.Empty;
-
-            string encoded = System.Net.WebUtility.HtmlEncode(displayName);
-            return $"<font face=\"{encoded}\">{encoded}</font>";
         }
     }
 }

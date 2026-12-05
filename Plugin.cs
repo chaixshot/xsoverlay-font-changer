@@ -1,42 +1,41 @@
-﻿using BepInEx;
-using BepInEx.Logging;
-using HarmonyLib;
+﻿using HarmonyLib;
+using System;
+using System.Reflection;
 using System.Threading.Tasks;
+using xsoverlay_font_changer.Config;
 using xsoverlay_font_changer.Utils;
 
 namespace xsoverlay_font_changer;
 
-[BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-public class Plugin : BaseUnityPlugin
+public class Plugin
 {
-    internal static new ManualLogSource Logger;
-    public static Plugin Instance;
-
     private static readonly Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
 
-    private void Awake()
+    public static void Awake()
     {
-        // Plugin startup logic
-        Instance = this;
-        Logger = base.Logger;
-        XConfig.AllConfig(Config);
+        try
+        {
+            Logger.Info("Awake entered.");
 
-        harmony.PatchAll(typeof(GlobalizeJsModule));
+            XConfig.Init();
 
-        harmony.PatchAll(typeof(Patches.WebView.PatchWebView));
-        harmony.PatchAll(typeof(Patches.Setting.SettingPage));
+            harmony.CreateClassProcessor(typeof(Patches.WebView.PatchWebView)).Patch();
+            harmony.CreateClassProcessor(typeof(Patches.Setting.SettingPage)).Patch();
+            harmony.CreateClassProcessor(typeof(Notification)).Patch();
 
-        Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
-    }
-
-    private void Start()
-    {
-        if (XConfig.UpdateNotification.Value)
-            Task.Run(() =>
+            foreach (MethodBase method in harmony.GetPatchedMethods())
             {
-                Utils.Update.CheckForUpdate(false);
-            });
+                Logger.Info($"Patched: {method.DeclaringType?.FullName}.{method.Name}");
+            }
 
-        Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is started!");
+            if (XConfig.UpdateNotification.Value)
+                Task.Run(() => Update.CheckForUpdate(false));
+
+            Logger.Info($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded on .NET 10 XSOverlay!");
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Exception in Awake");
+        }
     }
 }
