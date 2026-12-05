@@ -1,42 +1,46 @@
-﻿using BepInEx;
-using BepInEx.Logging;
-using HarmonyLib;
+﻿using HarmonyLib;
+using System;
+using System.Reflection;
 using System.Threading.Tasks;
+using xsoverlay_font_changer.Config;
 using xsoverlay_font_changer.Utils;
+using xsoverlay_font_changer.Utils.EventBridge;
 
-namespace xsoverlay_font_changer;
-
-[BepInPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
-public class Plugin : BaseUnityPlugin
+namespace xsoverlay_font_changer
 {
-    internal static new ManualLogSource Logger;
-    public static Plugin Instance;
-
-    private static readonly Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
-
-    private void Awake()
+    public class Plugin
     {
-        // Plugin startup logic
-        Instance = this;
-        Logger = base.Logger;
-        XConfig.AllConfig(Config);
+        private static readonly Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
 
-        harmony.PatchAll(typeof(GlobalizeJsModule));
-
-        harmony.PatchAll(typeof(Patches.WebView.PatchWebView));
-        harmony.PatchAll(typeof(Patches.Setting.SettingPage));
-
-        Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
-    }
-
-    private void Start()
-    {
-        if (XConfig.UpdateNotification.Value)
-            Task.Run(() =>
+        public static void Awake()
+        {
+            try
             {
-                Utils.Update.CheckForUpdate(false);
-            });
+                Logger.Info("Awake entered.");
 
-        Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is started!");
+                XConfig.Init();
+
+                harmony.CreateClassProcessor(typeof(BrowserRefreshMonitor)).Patch();
+
+                harmony.CreateClassProcessor(typeof(Patches.WebView.PatchWebView)).Patch();
+                harmony.CreateClassProcessor(typeof(Patches.Setting.SettingPage)).Patch();
+
+                harmony.CreateClassProcessor(typeof(Notification)).Patch();
+
+                foreach (MethodBase method in harmony.GetPatchedMethods())
+                {
+                    Logger.Info($"Patched: {method.DeclaringType?.FullName}.{method.Name}");
+                }
+
+                if (XConfig.UpdateNotification.Value)
+                    Task.Run(() => Update.CheckForUpdate(false));
+
+                Logger.Info($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded on .NET 10 XSOverlay!");
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Exception in Awake");
+            }
+        }
     }
 }

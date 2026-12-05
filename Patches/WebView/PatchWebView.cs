@@ -1,142 +1,207 @@
-﻿using BepInEx.Configuration;
-using HarmonyLib;
-using System.Collections;
+﻿using HarmonyLib;
+using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
-using UnityEngine;
-using XSOverlay;
-using XSOverlay.WebApp;
+using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
+using XSOverlay.Browser;
+using xsoverlay_font_changer.Config;
+using xsoverlay_font_changer.Utils.EventBridge;
 
 namespace xsoverlay_font_changer.Patches.WebView
 {
-    [HarmonyPatch(typeof(Overlay_Manager))]
+    [HarmonyPatch]
     internal class PatchWebView
     {
-        [HarmonyPatch("Awake")]
-        [HarmonyPostfix]
-        public static void Awake()
+        private static bool isPrepared = false;
+        private static readonly ConcurrentDictionary<string, IBrowserSession> ActiveSessions = new(StringComparer.OrdinalIgnoreCase);
+
+        [HarmonyPrepare]
+        public static void Prepare()
         {
-            Plugin.Logger.LogInfo($"WebView Overlay font patcher is loaded");
-        }
+            if (isPrepared)
+                return;
+            isPrepared = true;
 
-        [HarmonyPatch("OnRegisterWebviewOverlay")]
-        [HarmonyPostfix]
-        public static void WebviewOverlay(ref OverlayWebView wv)
-        {
-            OverlayWebView _wv = wv;
-            Plugin.Logger.LogInfo($"Patching {_wv.UserInterfaceSelection} WebView overlay...");
+            RegisterConfigEvents();
 
-            switch (_wv.UserInterfaceSelection)
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
-                case OverlayWebView.UserInterfacePaths.URL:
-                    break;
-
-                case OverlayWebView.UserInterfacePaths.WindowToolbar:
-                    break;
-
-                case OverlayWebView.UserInterfacePaths.Wrist:
-                    Dictionary<string, float> wristCssAdjustments = new()
-                    {
-                        { ".media-widget-track, .media-widget-artist, .performance-bar-text-name, .performance-bar-text-extra, .performance-bar-text-percentage", 0f },
-                        { ".clock", 20f },
-                        { ".date", 8f },
-                        { ".time-in-vr", 2f }
-                    };
-                    RegisterPatch(_wv, XConfig.WristEnable, XConfig.WristName, XConfig.WristScale, wristCssAdjustments);
-                    break;
-                // Note: The wrist overlay has separate font size settings for the clock, date, and time-in-VR elements to ensure they remain legible and appropriately sized regardless of the overall wrist font scale.
-                // This is necessary because these elements are often smaller and more detailed than other wrist UI components, so they require different scaling to maintain readability and visual consistency.
-
-                case OverlayWebView.UserInterfacePaths.Settings:
-                    Dictionary<string, float> settingsCssAdjustments = new()
-                    {
-                        { ".side-bar-button-text, .page-container, .page-header-text, .page-section-text, .whitespace-pre, .description-text, .button-font-text-basic, .option, .slider-tooltips", 0f }
-                    };
-                    RegisterPatch(_wv, XConfig.SettingsEnable, XConfig.SettingsName, XConfig.SettingsScale, settingsCssAdjustments);
-                    break;
-
-                case OverlayWebView.UserInterfacePaths.WindowSettings:
-                    Dictionary<string, float> windowSettingsCssAdjustments = new()
-                    {
-                        { ".whitespace-pre, .option, .item-list-header, .item-list-appName, .item-list-title", 0f }
-                    };
-                    RegisterPatch(_wv, XConfig.WindowSettingsEnable, XConfig.WindowSettingsName, XConfig.WindowSettingsScale, windowSettingsCssAdjustments);
-                    break;
-
-                case OverlayWebView.UserInterfacePaths.Tooltip:
-                    RegisterPatch(_wv, XConfig.TooltipEnable, XConfig.TooltipName, XConfig.TooltipScale, new Dictionary<string, float> { { ".tooltip-text", 0f } });
-                    break;
-
-                case OverlayWebView.UserInterfacePaths.Notification:
-                    RegisterPatch(_wv, XConfig.NotificationEnable, XConfig.NotificationName, XConfig.NotificationScale, new Dictionary<string, float> { { "*", 0f } });
-                    break;
-                case OverlayWebView.UserInterfacePaths.Keyboard:
-                    RegisterPatch(_wv, XConfig.KeyboardEnable, XConfig.KeyboardName, XConfig.KeyboardScale, new Dictionary<string, float> { { "*", 0f } });
-                    break;
-            }
-        }
-
-        private static void RegisterPatch(OverlayWebView wv, ConfigEntry<bool> enable, ConfigEntry<string> path, ConfigEntry<float> scale, Dictionary<string, float> cssClass)
-        {
-            // Apply font style if enabled on initial load
-            if (enable.Value)
-            {
-                foreach (KeyValuePair<string, float> entry in cssClass)
+                if (session != null && !string.IsNullOrEmpty(name))
                 {
-                    Execute.WaitForPageLoaded(wv, path.Value, scale.Value + entry.Value, entry.Key);
-                }
-            }
-
-            // Toggle enabling/disabling font style
-            enable.SettingChanged += (sender, args) =>
-            {
-                if (enable.Value)
-                {
-                    foreach (KeyValuePair<string, float> entry in cssClass)
-                    {
-                        Execute.ApplyHtmlStyle(wv, path.Value, scale.Value + entry.Value, entry.Key);
-                    }
-                }
-                else
-                {
-                    foreach (KeyValuePair<string, float> entry in cssClass)
-                    {
-                        Execute.UndoHtmlStyle(wv, entry.Key);
-                    }
+                    ActiveSessions[name] = session;
+                    ApplyFontsForOverlay(name, session);
                 }
             };
+        }
 
-            // Change font style
-            path.SettingChanged += (sender, args) =>
-            {
-                if (enable.Value)
-                {
-                    foreach (KeyValuePair<string, float> entry in cssClass)
-                    {
-                        Execute.ApplyHtmlStyle(wv, path.Value, scale.Value + entry.Value, entry.Key);
-                    }
-                }
-            };
+        private static void RegisterConfigEvents()
+        {
+            RegisterCategoryEvents("Keyboard", XConfig.KeyboardEnable, XConfig.KeyboardName, XConfig.KeyboardScale);
+            RegisterCategoryEvents("Notification", XConfig.NotificationEnable, XConfig.NotificationName, XConfig.NotificationScale);
+            RegisterCategoryEvents("Settings", XConfig.SettingsEnable, XConfig.SettingsName, XConfig.SettingsScale);
+            RegisterCategoryEvents("WindowSettings", XConfig.WindowSettingsEnable, XConfig.WindowSettingsName, XConfig.WindowSettingsScale);
+            RegisterCategoryEvents("Tooltip", XConfig.TooltipEnable, XConfig.TooltipName, XConfig.TooltipScale);
+            RegisterCategoryEvents("Wrist", XConfig.WristEnable, XConfig.WristName, XConfig.WristScale);
+        }
 
-            //Change font scale with debouncing to prevent excessive updates
-            Coroutine debounceCoroutine = null;
+        private static void RegisterCategoryEvents(string category, ConfigEntry<bool> enable, ConfigEntry<string> fontName, ConfigEntry<float> scale)
+        {
+            enable.SettingChanged += (sender, args) => TriggerUpdate(category);
+            fontName.SettingChanged += (sender, args) => TriggerUpdate(category);
+
+            CancellationTokenSource cts = null;
             scale.SettingChanged += (sender, args) =>
             {
-                if (enable.Value)
+                cts?.Cancel();
+                cts = new CancellationTokenSource();
+                var token = cts.Token;
+                Task.Run(async () =>
                 {
-                    if (debounceCoroutine != null) Plugin.Instance.StopCoroutine(debounceCoroutine);
-                    debounceCoroutine = Plugin.Instance.StartCoroutine(ApplyWithDelay());
-                }
-
-                IEnumerator ApplyWithDelay()
-                {
-                    yield return new WaitForSecondsRealtime(0.5f);
-                    foreach (KeyValuePair<string, float> entry in cssClass)
+                    try
                     {
-                        Execute.ApplyHtmlStyle(wv, path.Value, scale.Value + entry.Value, entry.Key);
+                        await Task.Delay(200, token);
+                        if (!token.IsCancellationRequested)
+                            TriggerUpdate(category);
                     }
-                    debounceCoroutine = null;
-                }
+                    catch (TaskCanceledException) { }
+                }, token);
             };
+        }
+
+        private static void TriggerUpdate(string category)
+        {
+            foreach (var kvp in ActiveSessions)
+            {
+                if (IsCategoryMatch(category, kvp.Key))
+                    ApplyFontsForOverlay(kvp.Key, kvp.Value);
+            }
+        }
+
+        private static bool IsCategoryMatch(string category, string overlayName)
+        {
+            if (string.Equals(category, overlayName, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (category.Equals("WindowSettings", StringComparison.OrdinalIgnoreCase) &&
+                overlayName.Equals("WindowToolbar", StringComparison.OrdinalIgnoreCase))
+                return true;
+            return false;
+        }
+
+        private static void ApplyFontsForOverlay(string name, IBrowserSession session)
+        {
+            if (session == null)
+                return;
+
+            if (string.Equals(name, "Keyboard", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyFont(session, XConfig.KeyboardEnable, XConfig.KeyboardName, XConfig.KeyboardScale, new() {
+                    { "*", 1f }
+                }, "xso-font-keyboard");
+            }
+            else if (string.Equals(name, "Notification", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyFont(session, XConfig.NotificationEnable, XConfig.NotificationName, XConfig.NotificationScale, new() {
+                    { "*", 1f }
+                }, "xso-font-notification");
+            }
+            else if (string.Equals(name, "Settings", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyFont(session, XConfig.SettingsEnable, XConfig.SettingsName, XConfig.SettingsScale, new()
+                {
+                    { ".side-bar-button-text, .page-header-text, .page-section-text, .whitespace-pre, .description-text, .button-font-text-basic, .option, .slider-tooltips, .dropdown-button-label, .dropdown-item, .slider-tooltip-text, .list-item-title, .list-item-subtitle", 1f }
+                }, "xso-font-settings");
+            }
+            else if (string.Equals(name, "WindowSettings", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "WindowToolbar", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyFont(session, XConfig.WindowSettingsEnable, XConfig.WindowSettingsName, XConfig.WindowSettingsScale, new()
+                {
+                    { "*", 1f }
+                }, "xso-font-windowsettings");
+            }
+            else if (string.Equals(name, "Tooltip", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyFont(session, XConfig.TooltipEnable, XConfig.TooltipName, XConfig.TooltipScale, new() {
+                    { ".tooltip-text", 1f }
+                }, "xso-font-tooltip");
+            }
+            else if (string.Equals(name, "Wrist", StringComparison.OrdinalIgnoreCase))
+            {
+                ApplyFont(session, XConfig.WristEnable, XConfig.WristName, XConfig.WristScale, new()
+                {
+                    { ".media-widget-track, .media-widget-artist, .performance-bar-text-name, .performance-bar-text-extra, .performance-bar-text-percentage, .percent-text, .time-left-text", 1f },
+                    { ".clock", 1f },
+                    { ".date", 1f },
+                    { ".time-in-vr", 1f }
+                }, "xso-font-wrist");
+            }
+        }
+
+        private static void ApplyFont(IBrowserSession session, ConfigEntry<bool> enable, ConfigEntry<string> fontNameEntry, ConfigEntry<float> scaleEntry, Dictionary<string, float> cssMap, string styleId)
+        {
+            if (session == null)
+                return;
+
+            string fontName = (fontNameEntry.Value ?? "Segoe UI").Replace("\\", "\\\\").Replace("'", "\\'");
+            float userScale = scaleEntry.Value;
+            bool isEnabled = enable.Value;
+
+            foreach (var kvp in cssMap)
+            {
+                string selector = kvp.Key.Replace("'", "\\'");
+                float finalScale = userScale * kvp.Value;
+
+                string script = $@"
+                (function() {{
+                    const selector = '{selector}';
+                    const scale = {finalScale.ToString(CultureInfo.InvariantCulture)};
+                    const fontName = '{fontName}';
+                    const enable = {isEnabled.ToString().ToLowerInvariant()};
+
+                    let elements;
+                    if (selector === '*') {{
+                        elements = Array.from(document.querySelectorAll('*')).filter(el => el.children.length === 0);
+                    }} else {{
+                        elements = Array.from(document.querySelectorAll(selector));
+                    }}
+
+                    elements.forEach(el => {{
+                        if (el.tagName === 'I' || el.classList.contains('bi') || el.matches('i, .bi, svg, .icon, .material-icons, .device-icon') || el.closest('i, .bi, svg, .icon, .material-icons, .device-icon')) {{
+                            return;
+                        }}
+
+                        if (!enable) {{
+                            el.style.removeProperty('font-family');
+                            if (el.dataset.origFontSize) {{
+                                el.style.setProperty('font-size', el.dataset.origFontSize + 'px', 'important');
+                            }} else {{
+                                el.style.removeProperty('font-size');
+                            }}
+                            return;
+                        }}
+
+                        if (!el.dataset.origFontSize) {{
+                            const computed = window.getComputedStyle(el).fontSize;
+                            const parsed = parseFloat(computed);
+                            if (parsed && parsed > 0) {{
+                                el.dataset.origFontSize = parsed;
+                            }}
+                        }}
+
+                        if (fontName) {{
+                            el.style.setProperty('font-family', '""' + fontName + '"", sans-serif', 'important');
+                        }}
+
+                        const orig = parseFloat(el.dataset.origFontSize);
+                        if (orig && orig > 0) {{
+                            el.style.setProperty('font-size', (orig * scale) + 'px', 'important');
+                        }}
+                    }});
+                }})();";
+
+                JsExecutor.Execute(session, script, delayMs: 200, logTag: "PatchWebView");
+            }
         }
     }
 }
