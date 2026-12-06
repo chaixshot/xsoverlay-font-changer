@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using xsoverlay_font_changer.Config;
 using xsoverlay_font_changer.Utils;
+using xsoverlay_font_changer.Utils.EventBridge;
 
 namespace xsoverlay_font_changer;
 
@@ -19,8 +20,11 @@ public class Plugin
 
             XConfig.Init();
 
+            harmony.CreateClassProcessor(typeof(BrowserRefreshMonitor)).Patch();
+
             harmony.CreateClassProcessor(typeof(Patches.WebView.PatchWebView)).Patch();
             harmony.CreateClassProcessor(typeof(Patches.Setting.SettingPage)).Patch();
+
             harmony.CreateClassProcessor(typeof(Notification)).Patch();
 
             foreach (MethodBase method in harmony.GetPatchedMethods())

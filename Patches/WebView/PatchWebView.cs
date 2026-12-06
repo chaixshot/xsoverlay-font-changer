@@ -13,14 +13,19 @@ namespace xsoverlay_font_changer.Patches.WebView
     [HarmonyPatch]
     internal class PatchWebView
     {
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void OnOpenPage(string name, BrowserOverlay __result)
-        {
-            if (__result?.Browser == null)
-                return;
+        private static bool isisPrepared = false;
 
-            ApplyFontsForOverlay(name, __result);
+        [HarmonyPrepare]
+        public static void Prepare()
+        {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
+            {
+                ApplyFontsForOverlay(name, overlay);
+            };
         }
 
         private static void ApplyFontsForOverlay(string name, BrowserOverlay overlay)
@@ -89,7 +94,8 @@ namespace xsoverlay_font_changer.Patches.WebView
             CancellationTokenSource cts = null;
             scale.SettingChanged += (sender, args) =>
             {
-                if (!enable.Value) return;
+                if (!enable.Value)
+                    return;
                 cts?.Cancel();
                 cts = new CancellationTokenSource();
                 var token = cts.Token;
@@ -98,7 +104,8 @@ namespace xsoverlay_font_changer.Patches.WebView
                     try
                     {
                         await Task.Delay(400, token);
-                        if (token.IsCancellationRequested) return;
+                        if (token.IsCancellationRequested)
+                            return;
                         ApplyFont(session, enable, path, scale, cssMap, styleId);
                     }
                     catch (TaskCanceledException) { }
@@ -149,7 +156,7 @@ namespace xsoverlay_font_changer.Patches.WebView
                     }});
                 }})();";
 
-                JsExecutor.Execute(session, script, delayMs: 0, logTag: "PatchWebView");
+                JsExecutor.Execute(session, script, delayMs: 500, logTag: "PatchWebView");
             }
         }
     }

@@ -19,6 +19,8 @@ namespace xsoverlay_font_changer.Patches.Setting
     [HarmonyPatch]
     internal class SettingPage
     {
+        private static bool isisPrepared = false;
+
         private const string SettingPrefix = "XSOverlayFontChanger.";
         private const string SettingResourceName = "xsoverlay_font_changer.Patches.Setting.setting.js";
         private const string GitHubRepoUrl = "https://github.com/chaixshot/xsoverlay-font-changer";
@@ -29,29 +31,31 @@ namespace xsoverlay_font_changer.Patches.Setting
         private static string FontFaceCSS = "''";
 
         private static readonly Dictionary<string, IConfigEntry> ConfigMap = BuildConfigMap();
-        private static BrowserOverlay settingsOverlay;
 
-        static SettingPage()
+        [HarmonyPrepare]
+        public static void Prepare()
         {
+            if (isisPrepared)
+                return;
+            isisPrepared = true;
+
             PrepairSystemFontList();
-        }
 
-        [HarmonyPatch("XSOverlay.App.OverlayWorkspace", "OpenPage")]
-        [HarmonyPostfix]
-        public static void CaptureSettingsBrowserOverlayOnOpen(string name, BrowserOverlay __result)
-        {
-            if (string.Equals(name, "Settings", StringComparison.OrdinalIgnoreCase))
+            BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
-                settingsOverlay = __result;
-                Logger.Info("Captured Settings BrowserOverlay.");
-                TryInjectSettingJs();
-            }
+                if (string.Equals(name, "Settings", StringComparison.Ordinal))
+                {
+                    JsExecutor.ResetKey(session, "SettingPage_Inject");
+                    TryInjectSettingJs(overlay);
+                }
+            };
         }
 
-        private static void TryInjectSettingJs()
+        private static void TryInjectSettingJs(BrowserOverlay overlay)
         {
-            IBrowserSession session = settingsOverlay?.Browser;
-            if (session == null) return;
+            IBrowserSession session = overlay?.Browser;
+            if (session == null)
+                return;
 
             Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(SettingResourceName);
             if (stream == null)
@@ -74,25 +78,22 @@ namespace xsoverlay_font_changer.Patches.Setting
             jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
 
             string script = $"(async function() {{ {jsContent} }})();";
-            JsExecutor.ExecuteOnce(session, "SettingPage_Inject", script, delayMs: 1000, logTag: "SettingPage");
+            JsExecutor.Execute(session, script, delayMs: 1000, logTag: "SettingPage");
         }
 
         [HarmonyPatch(typeof(SettingsStore), nameof(SettingsStore.Snapshot))]
         [HarmonyPostfix]
         private static void ProvideSettingsToSnapshot(JsonObject __result)
         {
-            if (__result == null) return;
+            if (__result == null)
+                return;
             foreach ((string key, IConfigEntry entry) in ConfigMap)
             {
                 string fullKey = SettingPrefix + key;
                 if (key.EndsWith("Name", StringComparison.OrdinalIgnoreCase))
-                {
                     __result[fullKey] = GetFontIndex(entry.BoxedValue?.ToString() ?? string.Empty);
-                }
                 else
-                {
                     __result[fullKey] = ToJsonValue(entry.BoxedValue);
-                }
             }
         }
 
