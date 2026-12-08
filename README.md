@@ -19,11 +19,15 @@
 
 ## ⛏️ Installation
 1. Download the plugin ZIP from [Releases](https://github.com/chaixshot/xsoverlay-font-changer/releases/latest)
-2. Extract the ZIP and drop the files and folders inside ``xsoverlay-font-changer`` to ``[Steam]/steamapps/common/[XSOverlay]``
-3. Launch XSOverlay.
-4. Enjoy!
-> The release ZIP file contains files from the [BepInEx Installation](https://github.com/BepInEx/BepInEx/wiki/Installation)
-> 
+2. Extract the ZIP.
+3. Run `auto-patch.bat` (or `auto-patch.ps1`), which will automatically find your XSOverlay installation and apply the patch.
+   Alternatively, manual installation steps:
+   1. The working folder is `Steam\steamapps\common\XSOverlay\Modules\ApplicationCore`.
+   2. Change the original `XSOverlay.App.dll` to `XSOverlay.App.Original.dll`; do not delete it.
+   3. Drop the `XSOverlay.App.dll` file and `mods` folder into the `XSOverlay\Modules\ApplicationCore` folder.
+4. Launch XSOverlay.
+5. Enjoy!
+
 ## ⚙️ Configuration
 
 This mod injects a custom settings page directly into the XSOverlay UI.
@@ -32,18 +36,10 @@ This mod injects a custom settings page directly into the XSOverlay UI.
 2. Click on the **Font Changer** (T icon) tab in the sidebar.
 3. Adjust settings in real-time.
 
-## ⛔ Disable
-Go to ``[Steam]/steamapps/common/[XSOverlay]/BepInEx/plugins/`` and remove ``xsoverlay_font_changer.dll``
-
-## 🗑️ Uninstall
-Go to ``[Steam]/steamapps/common/[XSOverlay]`` and remove ``BepInEx``, ``doorstop_config.ini``, ``winhttp.dll``
-
 ## 🔨 Build From Source
 1. Download the repo from [GitHub](https://github.com/chaixshot/xsoverlay-font-changer/archive/refs/heads/main.zip)
 2. Open ***.sln** via [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
-3. Download libraries from [BepInEx Installation](https://github.com/BepInEx/BepInEx/wiki/Installation) - **BepInEx_win_x64_*.zip**
-4. Change project **Dependency Assenbiles** path to `./BepInEx/core` and `./XSOverlay/XSOverlay_Data/Managed`
-5. Build Solution (Ctrl+Shift+B)
+3. Build Solution (Ctrl+Shift+B)
 
 ## Other Mods
 - [Xsoverlay Tweak](https://github.com/chaixshot/xsoverlay-tweak): Quality-of-life XSOverlay improvements, including frame rate override, pointer laser, and issue fixes.
