@@ -117,6 +117,23 @@
     <Copy SourceFiles="$(TargetDir)xsoverlay_font_changer.pdb" DestinationFolder="$(XSOverlayAppCore)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)xsoverlay_font_changer.pdb')" />
   </Target>
 
+  <Target Name="DeployToGithubRelease" AfterTargets="PostBuildEvent" Condition="'$(Configuration)' == 'github-release'">
+    <PropertyGroup>
+      <GithubReleaseZipDir>$(ProjectDir)bin\Release\github-release</GithubReleaseZipDir>
+      <TempPatcherDir>$(ProjectDir)obj\TempPatcher\</TempPatcherDir>
+      <TargetAppDll>$(GithubReleaseZipDir)\XSOverlay.App.dll</TargetAppDll>
+    </PropertyGroup>
+    <MakeDir Directories="$(GithubReleaseZipDir)\mods;$(TempPatcherDir)" />
+    <Copy SourceFiles="$(TargetDir)0Harmony.dll" DestinationFolder="$(GithubReleaseZipDir)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)0Harmony.dll')" />
+    <Copy SourceFiles="$(TargetDir)xsoverlay_font_changer.dll" DestinationFolder="$(GithubReleaseZipDir)\mods" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)Patcher\auto-patch.bat" DestinationFolder="$(GithubReleaseZipDir)" SkipUnchangedFiles="true" Condition="Exists('$(ProjectDir)Patcher\auto-patch.bat')" />
+    <Copy SourceFiles="$(ProjectDir)Patcher\auto-patch.ps1" DestinationFolder="$(GithubReleaseZipDir)" SkipUnchangedFiles="true" Condition="Exists('$(ProjectDir)Patcher\auto-patch.ps1')" />
+    <WriteLinesToFile File="$(TempPatcherDir)XSOverlayPatcher.csproj" Lines="&lt;Project Sdk=&quot;Microsoft.NET.Sdk&quot;&gt;&lt;PropertyGroup&gt;&lt;OutputType&gt;Exe&lt;/OutputType&gt;&lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;&lt;ImplicitUsings&gt;disable&lt;/ImplicitUsings&gt;&lt;Nullable&gt;enable&lt;/Nullable&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" Overwrite="true" Condition="Exists('$(ProjectDir)Patcher\patcher.cs')" />
+    <Copy SourceFiles="$(ProjectDir)Patcher\patcher.cs" DestinationFiles="$(TempPatcherDir)Program.cs" Condition="Exists('$(ProjectDir)Patcher\patcher.cs')" />
+    <Exec Command="dotnet publish &quot;$(TempPatcherDir)XSOverlayPatcher.csproj&quot; -c Release -o &quot;$(GithubReleaseZipDir)&quot; --self-contained false" Condition="Exists('$(TempPatcherDir)XSOverlayPatcher.csproj')" />
+    <Move SourceFiles="$(GithubReleaseZipDir)\XSOverlayPatcher.dll" DestinationFiles="$(TargetAppDll)" Condition="Exists('$(GithubReleaseZipDir)\XSOverlayPatcher.dll')" />
+    <Delete Files="$(GithubReleaseZipDir)\XSOverlayPatcher.exe;$(GithubReleaseZipDir)\XSOverlayPatcher.pdb;$(GithubReleaseZipDir)\XSOverlayPatcher.deps.json;$(GithubReleaseZipDir)\XSOverlayPatcher.runtimeconfig.json" />
+    <RemoveDir Directories="$(TempPatcherDir)" />
   </Target>
 
   <ItemGroup>
