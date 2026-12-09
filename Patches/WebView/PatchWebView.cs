@@ -200,7 +200,7 @@ namespace xsoverlay_font_changer.Patches.WebView
                     }});
                 }})();";
 
-                JsExecutor.Execute(session, script, delayMs: 200, logTag: "PatchWebView");
+                JsExecutor.Execute(session, script, delayMs: 1000, logTag: "PatchWebView");
             }
         }
     }

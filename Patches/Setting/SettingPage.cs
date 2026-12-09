@@ -44,10 +44,7 @@ namespace xsoverlay_font_changer.Patches.Setting
             BrowserRefreshMonitor.PageLoaded += (name, overlay, session) =>
             {
                 if (string.Equals(name, "Settings", StringComparison.Ordinal))
-                {
-                    JsExecutor.ResetKey(session, "SettingPage_Inject");
                     TryInjectSettingJs(overlay);
-                }
             };
         }
 
@@ -78,7 +75,7 @@ namespace xsoverlay_font_changer.Patches.Setting
             jsContent = jsContent.Replace("<<Version>>", MyPluginInfo.PLUGIN_VERSION);
 
             string script = $"(async function() {{ {jsContent} }})();";
-            JsExecutor.Execute(session, script, delayMs: 1000, logTag: "SettingPage");
+            JsExecutor.Execute(session, script, delayMs: 0, logTag: "SettingPage");
         }
 
         [HarmonyPatch(typeof(SettingsStore), nameof(SettingsStore.Snapshot))]

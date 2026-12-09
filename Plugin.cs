@@ -20,6 +20,7 @@ namespace xsoverlay_font_changer
 
                 XConfig.Init();
 
+                harmony.CreateClassProcessor(typeof(XSOverlayHelper)).Patch();
                 harmony.CreateClassProcessor(typeof(BrowserRefreshMonitor)).Patch();
 
                 harmony.CreateClassProcessor(typeof(Patches.WebView.PatchWebView)).Patch();
