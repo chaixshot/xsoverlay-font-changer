@@ -213,7 +213,7 @@ namespace xsoverlay_font_changer.Patches.Setting
             }
         }
 
-        private static JsonNode ToJsonValue(object value)
+        private static JsonValue ToJsonValue(object value)
         {
             return value switch
             {
@@ -240,8 +240,8 @@ namespace xsoverlay_font_changer.Patches.Setting
         {
             string fontsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts");
             HashSet<string> allowedExt = new([".ttf", ".otf", ".ttc", ".woff", ".woff2"], StringComparer.OrdinalIgnoreCase);
-            HashSet<string> seenFiles = new(StringComparer.OrdinalIgnoreCase);
-            HashSet<string> seenFamilies = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seenFiles = [with(StringComparer.OrdinalIgnoreCase)];
+            HashSet<string> seenFamilies = [with(StringComparer.OrdinalIgnoreCase)];
 
             List<(string FamilyName, string NormalizedPath)> discoveredFonts = [];
 
@@ -343,16 +343,14 @@ namespace xsoverlay_font_changer.Patches.Setting
 
             try
             {
-                using (System.Drawing.Text.PrivateFontCollection pfc = new())
+                using System.Drawing.Text.PrivateFontCollection pfc = new();
+                pfc.AddFontFile(filePath);
+                System.Drawing.FontFamily[] fams = pfc.Families;
+                if (fams != null && fams.Length > 0)
                 {
-                    pfc.AddFontFile(filePath);
-                    System.Drawing.FontFamily[] fams = pfc.Families;
-                    if (fams != null && fams.Length > 0)
-                    {
-                        string name = fams[0].Name;
-                        if (!string.IsNullOrWhiteSpace(name))
-                            return name;
-                    }
+                    string name = fams[0].Name;
+                    if (!string.IsNullOrWhiteSpace(name))
+                        return name;
                 }
             }
             catch { }
