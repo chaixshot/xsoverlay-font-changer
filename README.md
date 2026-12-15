@@ -7,6 +7,7 @@
 </div>
 
 ## 🛠️ Features
+
 - Using a Windows pre-installed font
 - Change font setting in the XSOverlay settings menu
 - Support changing at runtime
@@ -15,9 +16,11 @@
 - Compatible with [xsoverlay-keyboard-osc](https://github.com/nyakowint/xsoverlay-keyboard-osc) custom input canvas
 
 ## 🖥️ Screenshot
-<img src="./img/screenshot_1.jpeg" width="800"> <img src="./img/screenshot_2.jpeg" width="400"> <img src="./img/screenshot_3.jpeg" width="400">
+
+<img src="./doc/screenshot_1.jpeg" width="800"> <img src="./doc/screenshot_2.jpeg" width="400"> <img src="./doc/screenshot_3.jpeg" width="400">
 
 ## ⛏️ Installation
+
 1. Download the plugin ZIP from [Releases](https://github.com/chaixshot/xsoverlay-font-changer/releases/latest)
 2. Extract the ZIP.
 3. Run `auto-patch.bat` (or `auto-patch.ps1`), which will automatically find your XSOverlay installation and apply the patch.
@@ -37,13 +40,17 @@ This mod injects a custom settings page directly into the XSOverlay UI.
 3. Adjust settings in real-time.
 
 ## 🔨 Build From Source
+
 1. Download the repo from [GitHub](https://github.com/chaixshot/xsoverlay-font-changer/archive/refs/heads/main.zip)
 2. Open ***.sln** via [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
 3. Build Solution (Ctrl+Shift+B)
 
 ## Other Mods
-- [Xsoverlay Tweak](https://github.com/chaixshot/xsoverlay-tweak): Quality-of-life XSOverlay improvements, including frame rate override, pointer laser, and issue fixes.
-- [Xsoverlay Keyboard OSC](https://github.com/nyakowint/xsoverlay-keyboard-osc): Make XSOverlay a usable chatbox input for VRChat through OSC.
+
+- [XSOverlay Tweak](https://github.com/chaixshot/xsoverlay-tweak): Quality-of-life XSOverlay improvements, including frame rate override, pointer laser, and issue fixes.
+- [XSOverlay Keyboard OSC](https://github.com/nyakowint/xsoverlay-keyboard-osc): Make XSOverlay a usable chatbox input for VRChat through OSC.
+
+## Credits
 
 - **[XSOverlay](https://store.steampowered.com/app/1173510/XSOverlay/):** The original application by Xiexe.
 - **[Harmony](https://github.com/pardeike/harmony):** A library for patching, replacing and decorating .NET and Mono methods during runtime.
