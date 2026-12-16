@@ -3,11 +3,19 @@ using System;
 using System.Reflection;
 using System.Threading.Tasks;
 using xsoverlay_font_changer.Config;
+using xsoverlay_font_changer.Patches.Setting;
+using xsoverlay_font_changer.src.Utils.XsoHelper;
 using xsoverlay_font_changer.Utils;
-using xsoverlay_font_changer.Utils.EventBridge;
 
 namespace xsoverlay_font_changer
 {
+    internal class MyPluginInfo
+    {
+        public const string PLUGIN_GUID = "xsoverlay.font.changer";
+        public const string PLUGIN_NAME = "XSOverlay Font Changer";
+        public const string PLUGIN_VERSION = "1.4.2";
+    }
+
     public class Plugin
     {
         private static readonly Harmony harmony = new(MyPluginInfo.PLUGIN_GUID);
@@ -20,13 +28,14 @@ namespace xsoverlay_font_changer
 
                 XConfig.Init();
 
-                harmony.CreateClassProcessor(typeof(XSOverlayHelper)).Patch();
-                harmony.CreateClassProcessor(typeof(BrowserRefreshMonitor)).Patch();
+                //XsoHelper
+                harmony.CreateClassProcessor(typeof(Utils.XsoHelper.BrowserRefreshMonitor)).Patch();
+                harmony.CreateClassProcessor(typeof(Utils.XsoHelper.XSOverlayHelper)).Patch();
 
                 harmony.CreateClassProcessor(typeof(Patches.WebView.PatchWebView)).Patch();
-                harmony.CreateClassProcessor(typeof(Patches.Setting.SettingPage)).Patch();
+                harmony.CreateClassProcessor(typeof(SettingPage)).Patch();
 
-                harmony.CreateClassProcessor(typeof(Notification)).Patch();
+                harmony.CreateClassProcessor(typeof(NotificationHelper)).Patch();
 
                 foreach (MethodBase method in harmony.GetPatchedMethods())
                 {

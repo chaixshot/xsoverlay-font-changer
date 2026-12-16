@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using xsoverlay_font_changer;
 
 namespace xsoverlay_font_changer.Utils
 {
@@ -245,7 +246,7 @@ namespace xsoverlay_font_changer.Utils
                             if (key.Key == ConsoleKey.F5)
                             {
                                 Info("[DebugConsole] [F5] pressed -> Reloading all UI pages...");
-                                EventBridge.XSOverlayHelper.ReloadAllPages();
+                                XsoHelper.XSOverlayHelper.ReloadAllPages();
                             }
                         }
                         else

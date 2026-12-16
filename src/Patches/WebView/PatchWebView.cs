@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using XSOverlay.Browser;
 using xsoverlay_font_changer.Config;
-using xsoverlay_font_changer.Utils.EventBridge;
+using xsoverlay_font_changer.Utils.XsoHelper;
 
 namespace xsoverlay_font_changer.Patches.WebView
 {

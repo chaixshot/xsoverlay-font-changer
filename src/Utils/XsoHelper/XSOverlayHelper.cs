@@ -5,8 +5,9 @@ using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Settings;
 using XSOverlay.XR;
+using xsoverlay_font_changer.Utils;
 
-namespace xsoverlay_font_changer.Utils.EventBridge
+namespace xsoverlay_font_changer.Utils.XsoHelper
 {
     [HarmonyPatch]
     internal class XSOverlayHelper

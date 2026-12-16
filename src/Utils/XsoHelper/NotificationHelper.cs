@@ -3,10 +3,11 @@ using System;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
+using xsoverlay_font_changer.Utils;
 
-namespace xsoverlay_font_changer.Utils
+namespace xsoverlay_font_changer.src.Utils.XsoHelper
 {
-    internal class Notification
+    internal class NotificationHelper
     {
         private static object hostCommandsInstance;
         private static MethodInfo publishNotificationMethod;
