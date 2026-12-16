@@ -4,8 +4,10 @@ using System.Collections;
 using System.Reflection;
 using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
+using xsoverlay_font_changer;
+using xsoverlay_font_changer.Utils;
 
-namespace xsoverlay_font_changer.Utils.EventBridge
+namespace xsoverlay_font_changer.Utils.XsoHelper
 {
     [HarmonyPatch]
     internal class BrowserRefreshMonitor

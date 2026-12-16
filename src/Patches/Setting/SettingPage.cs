@@ -11,8 +11,9 @@ using XSOverlay.Browser;
 using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Settings;
 using xsoverlay_font_changer.Config;
+using xsoverlay_font_changer.src.Utils.XsoHelper;
 using xsoverlay_font_changer.Utils;
-using xsoverlay_font_changer.Utils.EventBridge;
+using xsoverlay_font_changer.Utils.XsoHelper;
 
 namespace xsoverlay_font_changer.Patches.Setting
 {
@@ -22,7 +23,7 @@ namespace xsoverlay_font_changer.Patches.Setting
         private static bool isisPrepared = false;
 
         private const string SettingPrefix = "XSOverlayFontChanger.";
-        private const string SettingResourceName = "xsoverlay_font_changer.Patches.Setting.setting.js";
+        private const string SettingResourceName = "xsoverlay_font_changer.src.Patches.Setting.setting.js";
         private const string GitHubRepoUrl = "https://github.com/chaixshot/xsoverlay-font-changer";
 
         private static readonly Dictionary<int, string> FontNameById = [];
@@ -181,14 +182,14 @@ namespace xsoverlay_font_changer.Patches.Setting
 
             if (string.Equals(key, "NotificationTestSmall", StringComparison.OrdinalIgnoreCase))
             {
-                Notification.Send(MyPluginInfo.PLUGIN_NAME, "This is a small test notification.");
+                NotificationHelper.Send(MyPluginInfo.PLUGIN_NAME, "This is a small test notification.");
                 result = true;
                 return true;
             }
 
             if (string.Equals(key, "NotificationTestLarge", StringComparison.OrdinalIgnoreCase))
             {
-                Notification.Send(MyPluginInfo.PLUGIN_NAME, "This is a large test notification with a bit more content to verify height calculation and text layout.");
+                NotificationHelper.Send(MyPluginInfo.PLUGIN_NAME, "This is a large test notification with a bit more content to verify height calculation and text layout.");
                 result = true;
                 return true;
             }

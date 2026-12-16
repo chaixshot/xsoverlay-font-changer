@@ -3,6 +3,7 @@ using System;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using xsoverlay_font_changer.src.Utils.XsoHelper;
 
 namespace xsoverlay_font_changer.Utils
 {
@@ -42,14 +43,14 @@ namespace xsoverlay_font_changer.Utils
             catch (Exception ex)
             {
                 if (doReturn)
-                    Notification.Send(MyPluginInfo.PLUGIN_NAME, $"Update Check Failed:\n\"{ex.Message}\"");
+                    NotificationHelper.Send(MyPluginInfo.PLUGIN_NAME, $"Update Check Failed:\n\"{ex.Message}\"");
                 return;
             }
 
             if (!string.IsNullOrEmpty(latestVersion) && latestVersion != currentVersion)
-                Notification.Send(MyPluginInfo.PLUGIN_NAME, $"A new version of {MyPluginInfo.PLUGIN_NAME} <b>{latestVersion}</b> is available.\nYou are currently using version <b>{MyPluginInfo.PLUGIN_VERSION}</b>.");
+                NotificationHelper.Send(MyPluginInfo.PLUGIN_NAME, $"A new version of {MyPluginInfo.PLUGIN_NAME} <b>{latestVersion}</b> is available.\nYou are currently using version <b>{MyPluginInfo.PLUGIN_VERSION}</b>.");
             else if (doReturn)
-                Notification.Send(MyPluginInfo.PLUGIN_NAME, $"Your <b>{MyPluginInfo.PLUGIN_NAME}</b> is the lasted version.");
+                NotificationHelper.Send(MyPluginInfo.PLUGIN_NAME, $"Your <b>{MyPluginInfo.PLUGIN_NAME}</b> is the lasted version.");
         }
 
         public static void OpenGitHubPage()
@@ -61,11 +62,11 @@ namespace xsoverlay_font_changer.Utils
                     FileName = GitHubRepoUrl,
                     UseShellExecute = true
                 });
-                Notification.Send(MyPluginInfo.PLUGIN_NAME, "Opening GitHub page in default browser...");
+                NotificationHelper.Send(MyPluginInfo.PLUGIN_NAME, "Opening GitHub page in default browser...");
             }
             catch (Exception ex)
             {
-                Notification.Send(MyPluginInfo.PLUGIN_NAME, $"Failed to open GitHub page:\n\"{ex.Message}\"");
+                NotificationHelper.Send(MyPluginInfo.PLUGIN_NAME, $"Failed to open GitHub page:\n\"{ex.Message}\"");
             }
         }
     }

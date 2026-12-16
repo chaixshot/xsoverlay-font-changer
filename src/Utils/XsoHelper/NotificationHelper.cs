@@ -3,10 +3,12 @@ using System;
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
+using xsoverlay_plugin_loader;
 
-namespace xsoverlay_font_changer.Utils
+namespace xsoverlay_font_changer.src.Utils.XsoHelper
 {
-    internal class Notification
+    [HarmonyPatch]
+    internal class NotificationHelper
     {
         private static object hostCommandsInstance;
         private static MethodInfo publishNotificationMethod;
@@ -23,13 +25,21 @@ namespace xsoverlay_font_changer.Utils
         [HarmonyPostfix]
         public static void OnWorkspacePrepareStartup(object __instance)
         {
-            if (__instance != null)
-            {
-                FieldInfo hostCommandsField = AccessTools.Field(__instance.GetType(), "hostCommands");
-                object hostCommands = hostCommandsField?.GetValue(__instance);
-                if (hostCommands != null)
-                    CaptureHostCommands(hostCommands);
-            }
+            FieldInfo hostCommandsField = AccessTools.Field(__instance.GetType(), "hostCommands");
+            object hostCommands = hostCommandsField?.GetValue(__instance);
+            if (hostCommands != null)
+                CaptureHostCommands(hostCommands);
+        }
+
+        [HarmonyPatch("XSOverlay.App.HostCommands", "Update")]
+        [HarmonyPostfix]
+        public static void OnHostCommandsUpdate(object __instance)
+        {
+            if (hostCommandsInstance == null && __instance != null)
+                CaptureHostCommands(__instance);
+
+            if (!queuedNotifications.IsEmpty)
+                FlushQueue();
         }
 
         public static void CaptureHostCommands(object instance)
@@ -37,17 +47,13 @@ namespace xsoverlay_font_changer.Utils
             if (instance != null && hostCommandsInstance == null)
             {
                 hostCommandsInstance = instance;
-                publishNotificationMethod = AccessTools.Method(
-                    instance.GetType(),
-                    "PublishNotification",
-                    [typeof(string), typeof(bool)]
-                );
+                publishNotificationMethod = AccessTools.Method(instance.GetType(), "PublishNotification", [typeof(string), typeof(bool)]);
                 Logger.Info("Captured HostCommands instance.");
                 FlushQueue();
             }
         }
 
-        public static void Send(string title, string content = "", float timeout = 5f, string icon = "default", string audioPath = "default", float volume = 0.5f)
+        public static void Send(string title, string content = "", float timeout = 5f, string icon = "default", string audioPath = "default", float volume = 0.5f, string sourceApp = null, float? height = null, bool useBase64Icon = false)
         {
             var notif = new
             {
@@ -55,31 +61,17 @@ namespace xsoverlay_font_changer.Utils
                 title = title ?? string.Empty,
                 content = content ?? string.Empty,
                 timeout = timeout,
-                height = (float)CalculateHeight(content),
-                sourceApp = MyPluginInfo.PLUGIN_NAME,
+                height = height ?? (float)CalculateHeight(content),
+                sourceApp = string.IsNullOrWhiteSpace(sourceApp) ? MyPluginInfo.PLUGIN_NAME : sourceApp,
                 volume = volume,
                 audioPath = audioPath ?? "default",
                 icon = icon ?? "default",
+                useBase64Icon = useBase64Icon,
                 opacity = 1f
             };
 
             string jsonPayload = JsonSerializer.Serialize(notif);
-
-            if (hostCommandsInstance != null && publishNotificationMethod != null)
-            {
-                try
-                {
-                    publishNotificationMethod.Invoke(hostCommandsInstance, [jsonPayload, false]);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error(ex, "Failed to send notification directly.");
-                }
-            }
-            else
-            {
-                queuedNotifications.Enqueue(jsonPayload);
-            }
+            queuedNotifications.Enqueue(jsonPayload);
         }
 
         private static void FlushQueue()
@@ -95,6 +87,7 @@ namespace xsoverlay_font_changer.Utils
                 }
                 catch (Exception ex)
                 {
+
                     Logger.Error(ex, "Failed to send queued notification.");
                 }
             }
