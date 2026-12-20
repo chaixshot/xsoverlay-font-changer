@@ -42,8 +42,9 @@ This mod injects a custom settings page directly into the XSOverlay UI.
 ## 🔨 Build From Source
 
 1. Download the repo from [GitHub](https://github.com/chaixshot/xsoverlay-font-changer/archive/refs/heads/main.zip)
-2. Open ***.sln** via [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
-3. Build Solution (Ctrl+Shift+B)
+2. Run **setup.bat** to updating repository submodules
+3. Open ***.sln** via [Visual Studio 2026](https://visualstudio.microsoft.com/downloads/)
+4. Build Solution (Ctrl+Shift+B)
 
 ## Other Mods
 

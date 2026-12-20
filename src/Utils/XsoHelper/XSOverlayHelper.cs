@@ -6,6 +6,7 @@ using XSOverlay.Overlays.Content.Browser;
 using XSOverlay.Settings;
 using XSOverlay.XR;
 using xsoverlay_font_changer.Utils;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_font_changer.Utils.XsoHelper
 {

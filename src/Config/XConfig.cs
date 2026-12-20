@@ -1,13 +1,10 @@
-using System;
-using System.IO;
-using xsoverlay_font_changer.Utils;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_font_changer.Config
 {
     internal class XConfig
     {
         public static ConfigFile Config { get; private set; }
-        public static string ConfigPath { get; } = Path.Combine(Path.GetDirectoryName(typeof(XConfig).Assembly.Location) ?? Path.Combine(AppContext.BaseDirectory, "mods"), "xsoverlay_font_changer.cfg");
 
         public static ConfigEntry<bool> KeyboardEnable;
         public static ConfigEntry<string> KeyboardName;
@@ -37,7 +34,7 @@ namespace xsoverlay_font_changer.Config
 
         public static void Init()
         {
-            Config = new ConfigFile(ConfigPath)
+            Config = new ConfigFile()
             {
                 SaveOnConfigSet = false
             };
@@ -47,7 +44,7 @@ namespace xsoverlay_font_changer.Config
             Config.WriteToDisk();
             Config.SaveOnConfigSet = true;
             Config.StartWatching();
-            Logger.Info($"Loaded config from {ConfigPath}");
+            Logger.Info($"Loaded config from {Config.ConfigFilePath}");
         }
 
         public static void AllConfig(ConfigFile cfg)

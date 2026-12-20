@@ -14,6 +14,7 @@ using xsoverlay_font_changer.Config;
 using xsoverlay_font_changer.src.Utils.XsoHelper;
 using xsoverlay_font_changer.Utils;
 using xsoverlay_font_changer.Utils.XsoHelper;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_font_changer.Patches.Setting
 {
@@ -241,8 +242,8 @@ namespace xsoverlay_font_changer.Patches.Setting
         {
             string fontsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Fonts");
             HashSet<string> allowedExt = new([".ttf", ".otf", ".ttc", ".woff", ".woff2"], StringComparer.OrdinalIgnoreCase);
-            HashSet<string> seenFiles = [with(StringComparer.OrdinalIgnoreCase)];
-            HashSet<string> seenFamilies = [with(StringComparer.OrdinalIgnoreCase)];
+            HashSet<string> seenFiles = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seenFamilies = new(StringComparer.OrdinalIgnoreCase);
 
             List<(string FamilyName, string NormalizedPath)> discoveredFonts = [];
 

@@ -5,23 +5,21 @@
     <Configurations>Debug;Release;github-release</Configurations>
     <AssemblyName>xsoverlay_font_changer</AssemblyName>
     <Product>XSOverlay Font Changer</Product>
-    <Version>1.4.2</Version>
-    <AssemblyVersion>1.4.2</AssemblyVersion>
-    <FileVersion>1.4.2</FileVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <LangVersion>latest</LangVersion>
     <RootNamespace>xsoverlay_font_changer</RootNamespace>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
 
+    <!-- Auto-detect Steam Install Path from Registry -->
+    <SteamInstallPath Condition="'$(SteamInstallPath)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam', 'InstallPath', '', RegistryView.Registry64, RegistryView.Registry32))</SteamInstallPath>
+    <SteamInstallPath Condition="'$(SteamInstallPath)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam', 'InstallPath', '', RegistryView.Registry64, RegistryView.Registry32))</SteamInstallPath>
+    <SteamInstallPath Condition="'$(SteamInstallPath)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_CURRENT_USER\Software\Valve\Steam', 'SteamPath', '', RegistryView.Registry64, RegistryView.Registry32))</SteamInstallPath>
+    <SteamInstallPath Condition="'$(SteamInstallPath)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_CURRENT_USER\Software\Valve\Steam', 'InstallPath', '', RegistryView.Registry64, RegistryView.Registry32))</SteamInstallPath>
+
     <!-- Auto-detect XSOverlay install path -->
-    <XSOverlayInstallDir Condition="'$(XSOverlayInstallDir)' == ''">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 1173510', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</XSOverlayInstallDir>
-    <XSOverlayInstallDir Condition="('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))">$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 1173510', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</XSOverlayInstallDir>
-    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('D:\Steam\steamapps\common\XSOverlay_Beta')">D:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
-    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('C:\Program Files (x86)\Steam\steamapps\common\XSOverlay_Beta')">C:\Program Files (x86)\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
-    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('C:\Steam\steamapps\common\XSOverlay_Beta')">C:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
-    <XSOverlayInstallDir Condition="(('$(XSOverlayInstallDir)' == '') Or (!Exists('$(XSOverlayInstallDir)'))) And Exists('E:\Steam\steamapps\common\XSOverlay_Beta')">E:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
-    <XSOverlayInstallDir Condition="'$(XSOverlayInstallDir)' == ''">D:\Steam\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="'$(XSOverlayInstallDir)' == '' and '$(SteamInstallPath)' != '' and Exists('$(SteamInstallPath)\steamapps\common\XSOverlay_Beta')">$(SteamInstallPath)\steamapps\common\XSOverlay_Beta</XSOverlayInstallDir>
+    <XSOverlayInstallDir Condition="'$(XSOverlayInstallDir)' == '' and '$(SteamInstallPath)' != '' and Exists('$(SteamInstallPath)\steamapps\common\XSOverlay')">$(SteamInstallPath)\steamapps\common\XSOverlay</XSOverlayInstallDir>
 
     <XSOverlayAppCore>$(XSOverlayInstallDir)\Modules\ApplicationCore</XSOverlayAppCore>
   </PropertyGroup>
@@ -32,15 +30,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="0Harmony">
-      <HintPath>Patcher\Harmony-Fat\net10.0\0Harmony.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Drawing.Common">
-      <HintPath>$(XSOverlayAppCore)\System.Drawing.Common.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Private.Windows.Core">
-      <HintPath>$(XSOverlayAppCore)\System.Private.Windows.Core.dll</HintPath>
-    </Reference>
+    <ProjectReference Include="third-party\xsoverlay-plugin-loader\third-party\Harmony\Lib.Harmony\Lib.Harmony.csproj" />
+    <ProjectReference Include="third-party\xsoverlay-plugin-loader\xsoverlay-plugin-loader.csproj" />
     <Reference Include="XSOverlay.API">
       <HintPath>$(XSOverlayAppCore)\XSOverlay.API.dll</HintPath>
     </Reference>
@@ -86,6 +77,9 @@
     <Reference Include="XSOverlay.Settings">
       <HintPath>$(XSOverlayAppCore)\XSOverlay.Settings.dll</HintPath>
     </Reference>
+    <Reference Include="XSOverlay.UI">
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.UI.dll</HintPath>
+    </Reference>
     <Reference Include="XSOverlay.Speech">
       <HintPath>$(XSOverlayAppCore)\XSOverlay.Speech.dll</HintPath>
     </Reference>
@@ -96,7 +90,7 @@
       <HintPath>$(XSOverlayAppCore)\XSOverlay.XR.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.XR.OpenVR">
-      <HintPath>$(XSOverlayAppCore)\XSOverlay.XR.OpenVR.Interop.dll</HintPath>
+      <HintPath>$(XSOverlayAppCore)\XSOverlay.XR.OpenVR.dll</HintPath>
     </Reference>
     <Reference Include="XSOverlay.XR.OpenVR.Interop">
       <HintPath>$(XSOverlayAppCore)\XSOverlay.XR.OpenVR.Interop.dll</HintPath>
@@ -104,36 +98,37 @@
     <Reference Include="Newtonsoft.Json">
       <HintPath>$(XSOverlayAppCore)\Newtonsoft.Json.dll</HintPath>
     </Reference>
+    <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
   </ItemGroup>
 
   <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
-    <Exec Command="taskkill /F /T /im XSOverlay.exe /FI &quot;STATUS eq RUNNING&quot;&#xD;&#xA;taskkill /F /T /im &quot;Vuplex WebView.vuplex&quot; /FI &quot;STATUS eq RUNNING&quot;" IgnoreExitCode="true" />
+    <Exec Command="taskkill /F /T /im XSOverlay.exe /FI &quot;STATUS eq RUNNING&quot;&#xD;&#xA;taskkill /F /T /im &quot;Vuplex WebView.vuplex&quot; /FI &quot;STATUS eq RUNNING&quot;" />
   </Target>
 
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <MakeDir Directories="$(XSOverlayAppCore)\mods" />
-    <Copy SourceFiles="$(TargetDir)0Harmony.dll" DestinationFolder="$(XSOverlayAppCore)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)0Harmony.dll')" />
-    <Copy SourceFiles="$(TargetDir)xsoverlay_font_changer.dll" DestinationFolder="$(XSOverlayAppCore)\mods" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(TargetDir)xsoverlay_font_changer.pdb" DestinationFolder="$(XSOverlayAppCore)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)xsoverlay_font_changer.pdb')" />
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(Configuration)' != 'github-release'">
+    <MakeDir Directories="$(TargetDir)\plugins" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll" DestinationFolder="$(TargetDir)\plugins" SkipUnchangedFiles="false" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).pdb" DestinationFolder="$(TargetDir)\plugins" SkipUnchangedFiles="false" />
+
+    <Copy SourceFiles="$(TargetDir)xsoverlay-plugin-loader.dll" DestinationFiles="$(TargetDir)XSOverlay.App.dll" SkipUnchangedFiles="false" />
+
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(TargetDir)auto-patch.ps1&quot;" />
   </Target>
 
   <Target Name="DeployToGithubRelease" AfterTargets="PostBuildEvent" Condition="'$(Configuration)' == 'github-release'">
     <PropertyGroup>
-      <GithubReleaseZipDir>$(ProjectDir)bin\Release\github-release</GithubReleaseZipDir>
-      <TempPatcherDir>$(ProjectDir)obj\TempPatcher\</TempPatcherDir>
-      <TargetAppDll>$(GithubReleaseZipDir)\XSOverlay.App.dll</TargetAppDll>
+      <GithubRelease>$(ProjectDir)bin\Release\github-release\</GithubRelease>
     </PropertyGroup>
-    <MakeDir Directories="$(GithubReleaseZipDir)\mods;$(TempPatcherDir)" />
-    <Copy SourceFiles="$(TargetDir)0Harmony.dll" DestinationFolder="$(GithubReleaseZipDir)\mods" SkipUnchangedFiles="true" Condition="Exists('$(TargetDir)0Harmony.dll')" />
-    <Copy SourceFiles="$(TargetDir)xsoverlay_font_changer.dll" DestinationFolder="$(GithubReleaseZipDir)\mods" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(ProjectDir)Patcher\auto-patch.bat" DestinationFolder="$(GithubReleaseZipDir)" SkipUnchangedFiles="true" Condition="Exists('$(ProjectDir)Patcher\auto-patch.bat')" />
-    <Copy SourceFiles="$(ProjectDir)Patcher\auto-patch.ps1" DestinationFolder="$(GithubReleaseZipDir)" SkipUnchangedFiles="true" Condition="Exists('$(ProjectDir)Patcher\auto-patch.ps1')" />
-    <WriteLinesToFile File="$(TempPatcherDir)XSOverlayPatcher.csproj" Lines="&lt;Project Sdk=&quot;Microsoft.NET.Sdk&quot;&gt;&lt;PropertyGroup&gt;&lt;OutputType&gt;Exe&lt;/OutputType&gt;&lt;TargetFramework&gt;net10.0&lt;/TargetFramework&gt;&lt;ImplicitUsings&gt;disable&lt;/ImplicitUsings&gt;&lt;Nullable&gt;enable&lt;/Nullable&gt;&lt;/PropertyGroup&gt;&lt;/Project&gt;" Overwrite="true" Condition="Exists('$(ProjectDir)Patcher\patcher.cs')" />
-    <Copy SourceFiles="$(ProjectDir)Patcher\patcher.cs" DestinationFiles="$(TempPatcherDir)Program.cs" Condition="Exists('$(ProjectDir)Patcher\patcher.cs')" />
-    <Exec Command="dotnet publish &quot;$(TempPatcherDir)XSOverlayPatcher.csproj&quot; -c Release -o &quot;$(GithubReleaseZipDir)&quot; --self-contained false" Condition="Exists('$(TempPatcherDir)XSOverlayPatcher.csproj')" />
-    <Move SourceFiles="$(GithubReleaseZipDir)\XSOverlayPatcher.dll" DestinationFiles="$(TargetAppDll)" Condition="Exists('$(GithubReleaseZipDir)\XSOverlayPatcher.dll')" />
-    <Delete Files="$(GithubReleaseZipDir)\XSOverlayPatcher.exe;$(GithubReleaseZipDir)\XSOverlayPatcher.pdb;$(GithubReleaseZipDir)\XSOverlayPatcher.deps.json;$(GithubReleaseZipDir)\XSOverlayPatcher.runtimeconfig.json" />
-    <RemoveDir Directories="$(TempPatcherDir)" />
+
+    <RemoveDir Directories="$(GithubRelease)" />
+
+    <MakeDir Directories="$(GithubRelease)plugins" />
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll" DestinationFolder="$(GithubRelease)plugins" SkipUnchangedFiles="false" />
+
+    <Copy SourceFiles="$(TargetDir)xsoverlay-plugin-loader.dll" DestinationFiles="$(GithubRelease)XSOverlay.App.dll" SkipUnchangedFiles="false" />
+
+    <Copy SourceFiles="$(TargetDir)auto-patch.bat" DestinationFolder="$(GithubRelease)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetDir)auto-patch.ps1" DestinationFolder="$(GithubRelease)" SkipUnchangedFiles="true" />
   </Target>
 
   <ItemGroup>
@@ -141,7 +136,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="Patcher\**" />
+    <Compile Remove="doc\**" />
+    <Compile Remove="third-party\**" />
+    <EmbeddedResource Remove="doc\**" />
+    <EmbeddedResource Remove="third-party\**" />
+    <None Remove="doc\**" />
+    <None Remove="third-party\**" />
   </ItemGroup>
-
 </Project>

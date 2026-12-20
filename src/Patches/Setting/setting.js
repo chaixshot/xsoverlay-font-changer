@@ -306,7 +306,7 @@ function updateHtmlDescriptions() {
     pageRoot.querySelectorAll('.description-text').forEach(el => {
         const key = el.getAttribute('translationKey');
         if (key && key.includes('<')) {
-            el.innerHTML = key;
+            el.innerHTML = window.TextConvert?.tmpToHtml(key) ?? key;
         }
     });
 }

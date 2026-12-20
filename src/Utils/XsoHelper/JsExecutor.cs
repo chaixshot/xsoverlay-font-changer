@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using XSOverlay.Browser;
 using xsoverlay_font_changer.Utils;
+using xsoverlay_plugin_loader;
 
 namespace xsoverlay_font_changer.Utils.XsoHelper
 {
