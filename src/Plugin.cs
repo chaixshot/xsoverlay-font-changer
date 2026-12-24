@@ -19,7 +19,7 @@ namespace xsoverlay_font_changer
     {
         public const string PLUGIN_GUID = "xsoverlay_font_changer";
         public const string PLUGIN_NAME = "XSOverlay Font Changer";
-        public const string PLUGIN_VERSION = "1.4.2";
+        public const string PLUGIN_VERSION = "1.4.3";
     }
 
     [XSOverlayPlugin(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION)]
